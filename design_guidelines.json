@@ -1,0 +1,78 @@
+{
+  "theme": "Dark",
+  "archetype": "Archetype 4 (Swiss & High-Contrast) - Terminal/Godmode Variant",
+  "colors": {
+    "background": "#000000",
+    "surface_primary": "#0A0A0A",
+    "surface_secondary": "#121212",
+    "border": "#27272A",
+    "primary": "#FF9800",
+    "text_primary": "#F4F4F5",
+    "text_secondary": "#A1A1AA",
+    "positive": "#00FF00",
+    "negative": "#FF3333",
+    "accent_cyan": "#00E5FF"
+  },
+  "typography": {
+    "heading_font": "IBM Plex Sans",
+    "body_font": "IBM Plex Sans",
+    "mono_font": "JetBrains Mono",
+    "hierarchy": {
+      "h1": "text-4xl tracking-tighter font-medium",
+      "h2": "text-2xl tracking-tight font-medium",
+      "h3": "text-lg font-medium",
+      "body": "text-sm",
+      "data_large": "text-3xl font-mono tracking-tight",
+      "data_small": "text-xs font-mono tracking-wider uppercase"
+    }
+  },
+  "layout": {
+    "grid_system": "The Control Room Grid",
+    "spacing": "Tight padding (p-2, p-4), minimal gaps (gap-2, gap-4).",
+    "structure": "Multi-pane layout. Think fixed sidebars, top ticker, and a main grid of widgets. 100vh layout with internal scrolling panes.",
+    "borders": "Expose the grid. 1px solid border-border everywhere. No rounded corners (rounded-none)."
+  },
+  "components": {
+    "cards": "Flat background (surface_primary), 1px border, 0px radius. No shadow.",
+    "ticker": "Infinite horizontal marquee, bg-background, JetBrains Mono font, text-xs.",
+    "buttons": "Sharp edges, hover:bg-white hover:text-black transition-colors.",
+    "news_feed": "Dense vertical list. Time on left (Mono), Headline on right. 1px bottom border per item.",
+    "tables": "Dense, text-sm or text-xs. Numeric columns right-aligned using Mono font.",
+    "search": "Command palette style, centered, hotkey-activated (e.g. Ctrl+K) or permanently visible at top."
+  },
+  "motion": {
+    "price_flash": "Use CSS animations to briefly flash bg-green-900 or bg-red-900 when a value updates.",
+    "hover_states": "Instant or 150ms transitions. No bouncy scales."
+  },
+  "accessibility": {
+    "data_testid_rule": "ALL interactive elements and financial data points MUST have descriptive data-testid attributes."
+  },
+  "image_urls": [
+    {
+      "url": "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzZ8MHwxfHNlYXJjaHwxfHxzdG9jayUyMG1hcmtldCUyMGNoYXJ0JTIwZGFya3xlbnwwfHx8fDE3ODA1NzUyNzl8MA&ixlib=rb-4.1.0&q=85",
+      "category": "hero_background",
+      "description": "Stock market candlestick chart on dark screen"
+    },
+    {
+      "url": "https://images.pexels.com/photos/17316539/pexels-photo-17316539.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "category": "sector_card",
+      "description": "Financial building glowing in the dark"
+    },
+    {
+      "url": "https://images.unsplash.com/photo-1651341050677-24dba59ce0fd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzZ8MHwxfHNlYXJjaHwzfHxzdG9jayUyMG1hcmtldCUyMGNoYXJ0JTIwZGFya3xlbnwwfHx8fDE3ODA1NzUyNzl8MA&ixlib=rb-4.1.0&q=85",
+      "category": "ai_recommendation",
+      "description": "Abstract graphical user interface"
+    }
+  ],
+  "instructions_to_main_agent": [
+    "Strictly follow the 'Control Room' dense grid architecture. Build this as a full-screen dashboard (100vh).",
+    "Make all numbers use JetBrains Mono or another monospace font for tabular alignment.",
+    "Implement the live ticker tape at the top or bottom.",
+    "Create a modular panel system (News, Stocks, Sectors, Politicians, Mutual Funds).",
+    "Use #00FF00 (Terminal Lime) for up/buy and #FF3333 (Terminal Red) for down/sell.",
+    "Ensure 'Bloomberg Amber' (#FF9800) is used for active states and primary accents.",
+    "Include 'data-testid' on all interactive elements, tickers, buttons, and rows.",
+    "For the politician/businessmen portfolio, create dense tabular views showing their holdings and AI verdicts.",
+    "Ensure the UI feels like a pro-trader terminal, not a standard SaaS dashboard. Strip away rounded corners and soft shadows."
+  ]
+}
