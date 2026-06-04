@@ -1,72 +1,213 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Query
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
-
+from typing import Optional
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
+from data import SECTORS, STOCKS, STOCK_MAP, INDICES, PORTFOLIOS, MUTUAL_FUNDS
+from market import get_quote, get_quotes, get_history
+from news import fetch_news, fetch_news_for_query
+from analysis import technical_signal, ai_commentary, ai_allocation
+
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
-
-# Create a router with the /api prefix
+app = FastAPI(title="Terminal99 — Indian Markets")
 api_router = APIRouter(prefix="/api")
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"app": "Terminal99", "status": "live"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+# ---------- INDICES ----------
+@api_router.get("/indices")
+async def indices():
+    out = []
+    for sym, name in INDICES:
+        q = get_quote(sym)
+        out.append({**q, "name": name})
+    return {"indices": out}
 
-# Include the router in the main app
+
+# ---------- TICKER ----------
+@api_router.get("/ticker")
+async def ticker():
+    syms = [s[0] for s in STOCKS[:24]]
+    return {"items": get_quotes(syms)}
+
+
+# ---------- SECTORS ----------
+@api_router.get("/sectors")
+async def sectors():
+    out = []
+    for sec in SECTORS:
+        sec_stocks = [s for s in STOCKS if s[2] == sec["id"]]
+        quotes = get_quotes([s[0] for s in sec_stocks[:5]])
+        avg_change = sum(q["change_pct"] for q in quotes) / len(quotes) if quotes else 0
+        total_mcap = sum(s[3] for s in sec_stocks)
+        out.append({
+            **sec,
+            "stock_count": len(sec_stocks),
+            "avg_change_pct": round(avg_change, 2),
+            "market_cap_cr": total_mcap,
+            "top_stocks": [{"symbol": s[0], "name": s[1]} for s in sec_stocks[:3]],
+        })
+    return {"sectors": out}
+
+
+@api_router.get("/sectors/{sector_id}")
+async def sector_detail(sector_id: str):
+    sec = next((s for s in SECTORS if s["id"] == sector_id), None)
+    if not sec:
+        raise HTTPException(404, "Sector not found")
+    sec_stocks = [s for s in STOCKS if s[2] == sector_id]
+    quotes = get_quotes([s[0] for s in sec_stocks])
+    qmap = {q["symbol"]: q for q in quotes}
+    stocks_out = []
+    for s in sec_stocks:
+        q = qmap.get(s[0], {})
+        stocks_out.append({
+            "symbol": s[0], "name": s[1], "market_cap_cr": s[3], "pe": s[4],
+            "price": q.get("price"), "change": q.get("change"), "change_pct": q.get("change_pct"),
+            "volume": q.get("volume"),
+        })
+    avg_change = sum(s["change_pct"] or 0 for s in stocks_out) / len(stocks_out) if stocks_out else 0
+    return {"sector": sec, "stocks": stocks_out, "avg_change_pct": round(avg_change, 2)}
+
+
+# ---------- STOCKS ----------
+@api_router.get("/stocks/{symbol}")
+async def stock_detail(symbol: str):
+    meta = STOCK_MAP.get(symbol)
+    quote = get_quote(symbol)
+    history = get_history(symbol, period="3mo", interval="1d")
+    name = meta["name"] if meta else symbol
+    sec_id = meta["sector_id"] if meta else None
+    sec = next((s for s in SECTORS if s["id"] == sec_id), None) if sec_id else None
+    return {
+        "symbol": symbol,
+        "name": name,
+        "sector": sec,
+        "meta": meta or {"symbol": symbol, "name": symbol},
+        "quote": quote,
+        "history": history,
+    }
+
+
+@api_router.get("/stocks/{symbol}/analysis")
+async def stock_analysis(symbol: str):
+    tech = technical_signal(symbol)
+    meta = STOCK_MAP.get(symbol, {})
+    name = meta.get("name", symbol)
+    related_news = fetch_news_for_query(name.split()[0], limit=6)
+    titles = [n["title"] for n in related_news]
+    commentary = await ai_commentary(symbol, tech, titles)
+    return {"symbol": symbol, "technical": tech, "ai_commentary": commentary, "news": related_news}
+
+
+@api_router.get("/stocks/{symbol}/history")
+async def stock_history(symbol: str, period: str = "3mo", interval: str = "1d"):
+    return {"symbol": symbol, "history": get_history(symbol, period, interval)}
+
+
+# ---------- SEARCH ----------
+@api_router.get("/search")
+async def search(q: str = Query(..., min_length=1)):
+    ql = q.lower()
+    matches = []
+    for s in STOCKS:
+        if ql in s[0].lower() or ql in s[1].lower():
+            matches.append({"symbol": s[0], "name": s[1], "sector_id": s[2]})
+    return {"query": q, "matches": matches[:15]}
+
+
+# ---------- NEWS ----------
+@api_router.get("/news")
+async def news(region: Optional[str] = None, limit: int = 60):
+    items = fetch_news(limit=limit, region=region)
+    return {"items": items, "count": len(items)}
+
+
+# ---------- POLITICIANS / INVESTORS ----------
+@api_router.get("/portfolios")
+async def portfolios():
+    out = []
+    for p in PORTFOLIOS:
+        # Calculate live value where possible
+        total_value = 0.0
+        for h in p["holdings"]:
+            sym = h["symbol"]
+            if sym in STOCK_MAP:
+                q = get_quote(sym)
+                total_value += q["price"] * h["shares"]
+        out.append({
+            "id": p["id"], "name": p["name"], "role": p["role"],
+            "type": p["type"], "image": p.get("image"),
+            "net_worth_cr": p["net_worth_cr"],
+            "holdings_count": len(p["holdings"]),
+            "live_holdings_value_cr": round(total_value / 1e7, 2) if total_value else None,
+        })
+    return {"portfolios": out}
+
+
+@api_router.get("/portfolios/{pid}")
+async def portfolio_detail(pid: str):
+    p = next((x for x in PORTFOLIOS if x["id"] == pid), None)
+    if not p:
+        raise HTTPException(404, "Not found")
+    holdings = []
+    total_value = 0
+    for h in p["holdings"]:
+        sym = h["symbol"]
+        q = get_quote(sym) if sym in STOCK_MAP else None
+        meta = STOCK_MAP.get(sym, {})
+        val = (q["price"] * h["shares"]) if q else 0
+        total_value += val
+        holdings.append({
+            **h,
+            "name": meta.get("name", sym),
+            "price": q["price"] if q else None,
+            "change_pct": q["change_pct"] if q else None,
+            "value_cr": round(val / 1e7, 2) if val else None,
+        })
+    return {**p, "holdings": holdings, "total_value_cr": round(total_value / 1e7, 2) if total_value else None}
+
+
+# ---------- MUTUAL FUNDS ----------
+@api_router.get("/mutual-funds")
+async def mutual_funds(category: Optional[str] = None):
+    items = MUTUAL_FUNDS
+    if category:
+        items = [m for m in items if m["category"].lower() == category.lower()]
+    return {"items": items, "categories": sorted(list(set(m["category"] for m in MUTUAL_FUNDS)))}
+
+
+@api_router.get("/mutual-funds/{fid}")
+async def mutual_fund_detail(fid: str):
+    f = next((m for m in MUTUAL_FUNDS if m["id"] == fid), None)
+    if not f:
+        raise HTTPException(404, "Not found")
+    return f
+
+
+# ---------- AI ALLOCATION ----------
+@api_router.post("/recommend")
+async def recommend(payload: dict):
+    amount = float(payload.get("amount", 100000))
+    risk = payload.get("risk", "medium")
+    horizon = payload.get("horizon", "5y")
+    return await ai_allocation(amount, risk, horizon)
+
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,12 +218,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
+logging.basicConfig(level=logging.INFO,
+                    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
