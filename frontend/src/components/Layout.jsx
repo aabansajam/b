@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
-import { Search, LayoutGrid, Newspaper, Activity, Calculator } from "lucide-react";
+import { Search, LayoutGrid, Newspaper, Activity, Calculator, Bookmark, BriefcaseBusiness } from "lucide-react";
 import TickerTape from "@/components/TickerTape";
 import SearchPalette from "@/components/SearchPalette";
 
@@ -8,6 +8,8 @@ const NAV = [
   { to: "/", label: "MARKET", icon: Activity, testid: "nav-terminal" },
   { to: "/sectors", label: "SECTORS", icon: LayoutGrid, testid: "nav-sectors" },
   { to: "/valuation", label: "MODELLING", icon: Calculator, testid: "nav-valuation" },
+  { to: "/watchlist", label: "WATCHLIST", icon: Bookmark, testid: "nav-watchlist" },
+  { to: "/portfolio", label: "PAPER", icon: BriefcaseBusiness, testid: "nav-paper-portfolio" },
   { to: "/news", label: "NEWS", icon: Newspaper, testid: "nav-news" },
 ];
 
