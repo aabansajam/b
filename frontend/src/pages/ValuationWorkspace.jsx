@@ -4,8 +4,8 @@ import { api, fmtNum } from "@/lib/api";
 const blankModel = {
   revenue: "", cash: "", nwc: "", ppe: "", otherAssets: "",
   debt: "", otherLiabilities: "", shareCapital: "", retainedEarnings: "",
-  growth: "8", cogs: "45", opex: "25", tax: "25", capex: "8",
-  depreciation: "3", nwcPct: "12", interest: "8",
+  growth: "", cogs: "", opex: "", tax: "", capex: "",
+  depreciation: "", nwcPct: "", interest: "",
 };
 
 function Field({ label, value, onChange, suffix = "" }) {
@@ -27,11 +27,11 @@ function requiredNumber(value, label) {
 export default function ValuationWorkspace() {
   const [unit, setUnit] = useState("INR crore");
   const [fcfs, setFcfs] = useState("");
-  const [wacc, setWacc] = useState("12");
-  const [growth, setGrowth] = useState("4");
+  const [wacc, setWacc] = useState("");
+  const [growth, setGrowth] = useState("");
   const [cash, setCash] = useState("");
   const [debt, setDebt] = useState("");
-  const [minority, setMinority] = useState("0");
+  const [minority, setMinority] = useState("");
   const [shares, setShares] = useState("");
   const [price, setPrice] = useState("");
   const [dcf, setDcf] = useState(null);
@@ -122,14 +122,14 @@ export default function ValuationWorkspace() {
       <div className="grid grid-cols-1 lg:grid-cols-3">
         <form onSubmit={runDcf} className="lg:col-span-1 border-r border-border p-5 space-y-4">
           <Field label="Forecast FCFs (comma separated)" value={fcfs} onChange={setFcfs} />
-          <div className="text-[10px] text-zinc-600">Enter one free cash flow per forecast year, without thousands separators.</div>
+          <div className="text-[10px] text-zinc-600">Enter one free cash flow per forecast year, without thousands separators. Enter shares in the matching scale: for example, crore shares when values are in ₹ crore.</div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="WACC" value={wacc} onChange={setWacc} suffix="%" />
             <Field label="Terminal growth" value={growth} onChange={setGrowth} suffix="%" />
             <Field label="Cash" value={cash} onChange={setCash} suffix={unit} />
             <Field label="Debt" value={debt} onChange={setDebt} suffix={unit} />
             <Field label="Minority interest" value={minority} onChange={setMinority} suffix={unit} />
-            <Field label="Shares outstanding" value={shares} onChange={setShares} />
+            <Field label="Shares outstanding (same scale as equity value)" value={shares} onChange={setShares} />
             <Field label="Current share price (optional)" value={price} onChange={setPrice} suffix="₹" />
           </div>
           <button disabled={loadingDcf} className="w-full py-3 bg-amber text-black mono text-xs tracking-widest disabled:opacity-50">{loadingDcf ? "CALCULATING…" : "CALCULATE DCF"}</button>
