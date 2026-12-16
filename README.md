@@ -1,1 +1,123 @@
-# Here are your Instructions
+# Terminal99 — Indian Equity Research Terminal
+
+Terminal99 is being developed into an Indian equity research and financial modelling workspace for NSE/BSE-listed companies.
+
+## Current implementation status
+
+This repository contains an existing React frontend and FastAPI backend. The current codebase is under a reliability-hardening and modelling-foundation phase; it is **not yet a complete institutional research terminal**.
+
+| Area | Current status |
+|---|---|
+| React frontend | Existing application; not yet fully reviewed |
+| FastAPI backend | Existing API; partially hardened |
+| Company universe | Static identity list; not a complete exchange master |
+| Market data | Yahoo Finance through yfinance; unofficial; delay status unknown |
+| Financial statements | Not integrated |
+| Official NSE/BSE disclosures | Not integrated |
+| AI equity research | Disabled until source retrieval and citations are implemented |
+| Technical indicators | Initial RSI/SMA trend analysis; requires verified history |
+| Three-statement model | Not implemented |
+| DCF | Initial input-driven calculation endpoint and tests added |
+| Comparable valuation | Not implemented |
+| User authentication | Not implemented |
+| Watchlists / paper portfolio persistence | Not implemented |
+| Database | Existing MongoDB client is optional; current routes do not persist financial data |
+| Replit deployment | Not verified; no accessible Replit App was found during the latest inspection |
+
+## Data integrity rules
+
+1. No synthetic stock quotes or generated historical price series.
+2. Missing provider results remain null/unavailable, never zero or a made-up value.
+3. Yahoo Finance through yfinance is an unofficial source. The application does not label it live, and its delay status is explicitly unknown.
+4. Hardcoded P/E and market-capitalisation values are removed from the company identity list.
+5. RSS articles without publication timestamps retain an unknown date.
+6. The AI research analyst remains disabled until verified financial statements, original filings and retrievable citations are available.
+7. DCF outputs are labelled as calculated from caller-supplied inputs. They are not represented as company-reported data.
+
+## Repository structure
+
+- `backend/` — FastAPI application, provider adapters and financial calculation modules.
+- `backend/tests/` — backend unit tests.
+- `frontend/` — existing React application.
+- `docs/` — architecture and implementation notes.
+
+## Local development
+
+### Backend
+
+Use Python 3.11 or newer.
+
+```bash
+cd backend
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# macOS/Linux:
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn server:app --reload --host 0.0.0.0 --port 8000
+```
+
+The market-data routes use yfinance and therefore require outbound network access. If MongoDB variables are absent, the API can start in a degraded mode, but database-backed persistence is unavailable.
+
+### Frontend
+
+```bash
+cd frontend
+yarn install
+```
+
+Set `REACT_APP_BACKEND_URL=http://localhost:8000` in the frontend environment, then run:
+
+```bash
+yarn start
+```
+
+### Backend tests
+
+```bash
+cd backend
+python -m pytest -q tests
+```
+
+## DCF endpoint
+
+The input amounts and cash flows must all be in INR crore. Shares outstanding must be in crore shares. The result is INR per share.
+
+`POST /api/valuation/dcf`
+
+Example request:
+
+```json
+{
+  "free_cash_flows": [100, 110, 120, 130, 140],
+  "wacc": 0.10,
+  "terminal_growth_rate": 0.03,
+  "cash_and_equivalents": 250,
+  "total_debt": 500,
+  "minority_interest": 0,
+  "shares_outstanding": 100,
+  "market_price": 150
+}
+```
+
+The endpoint validates WACC, terminal growth, financial inputs and share count, and returns explicit assumptions and a sensitivity grid. It does not retrieve company data or make missing assumptions on the user's behalf.
+
+## Security
+
+- Never commit API keys, database credentials or access tokens.
+- Configure secrets only in the hosting provider's server-side secret manager.
+- Do not expose provider credentials through `REACT_APP_*` variables.
+- Do not use unverified data to make valuation or research claims.
+
+## Next engineering milestones
+
+1. Run the backend and frontend builds in the target Replit environment.
+2. Establish a supported relational data model and migration strategy.
+3. Integrate a licensed and tested Indian-market data provider.
+4. Ingest exchange company identifiers and official filings.
+5. Build normalized reported financial statements with period, unit, currency, basis and source metadata.
+6. Implement three-statement modelling and link the DCF engine to validated company data.
+7. Add authentication, watchlists, paper portfolios and audit history.
+8. Enable AI research only after document retrieval and citation checks exist.
+9. Complete integration, security, calculation and deployment tests.
