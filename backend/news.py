@@ -37,7 +37,7 @@ def fetch_news(limit: int = 60, region: Optional[str] = None) -> List[dict]:
                     if pub:
                         ts = datetime(*pub[:6], tzinfo=timezone.utc).isoformat()
                     else:
-                        ts = datetime.now(timezone.utc).isoformat()
+                        ts = None
                     items.append({
                         "id": entry.get("id") or entry.get("link"),
                         "title": _strip_html(entry.get("title", "")),
@@ -50,7 +50,7 @@ def fetch_news(limit: int = 60, region: Optional[str] = None) -> List[dict]:
             except Exception:
                 continue
         # Sort by published desc
-        items.sort(key=lambda x: x["published"], reverse=True)
+        items.sort(key=lambda x: x["published"] or "", reverse=True)
         _CACHE["items"] = items
         _CACHE["t"] = now
 
