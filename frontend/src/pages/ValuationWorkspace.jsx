@@ -35,7 +35,15 @@ export default function ValuationWorkspace() {
   const [shares, setShares] = useState("");
   const [price, setPrice] = useState("");
   const [dcf, setDcf] = useState(null);
+  const [sensitivity, setSensitivity] = useState([]);
+  const [sensitivityError, setSensitivityError] = useState("");
   const [dcfError, setDcfError] = useState("");
+  const [multipleForm, setMultipleForm] = useState({
+    market_cap: "", enterprise_value: "", revenue: "", ebitda: "", pat: "", book_equity: "",
+  });
+  const [multipleResult, setMultipleResult] = useState(null);
+  const [multipleError, setMultipleError] = useState("");
+  const [multipleLoading, setMultipleLoading] = useState(false);
   const [modelForm, setModelForm] = useState(blankModel);
   const [model, setModel] = useState(null);
   const [modelError, setModelError] = useState("");
@@ -44,7 +52,7 @@ export default function ValuationWorkspace() {
   const updateModel = (key, value) => setModelForm((prev) => ({ ...prev, [key]: value }));
 
   const runDcf = async (event) => {
-    event.preventDefault(); setLoadingDcf(true); setDcf(null); setDcfError("");
+    event.preventDefault(); setLoadingDcf(true); setDcf(null); setSensitivity([]); setSensitivityError(""); setDcfError("");
     try {
       const cashFlows = fcfs.split(",").map((x) => Number(x.trim()));
       if (!fcfs.trim() || cashFlows.some((x) => !Number.isFinite(x))) {
@@ -61,9 +69,42 @@ export default function ValuationWorkspace() {
       if (price.trim()) payload.current_price = requiredNumber(price, "Current share price");
       const response = await api.post("/valuation/dcf", payload);
       setDcf(response.data);
+      try {
+        const rate = payload.wacc;
+        const growthRate = payload.terminal_growth;
+        const sensitivityResponse = await api.post("/valuation/dcf/sensitivity", {
+          free_cash_flows: payload.free_cash_flows,
+          wacc_values: [Math.max(0.0001, rate - 0.02), rate, Math.min(0.99, rate + 0.02)],
+          growth_values: [growthRate - 0.01, growthRate, growthRate + 0.01],
+          cash: payload.cash, debt: payload.debt,
+          shares_outstanding: payload.shares_outstanding,
+          minority_interest: payload.minority_interest,
+        });
+        setSensitivity(sensitivityResponse.data.sensitivity || []);
+      } catch (sensitivityFailure) {
+        setSensitivityError(sensitivityFailure.response?.data?.detail || "Sensitivity grid could not be calculated.");
+      }
     } catch (error) {
       setDcfError(error.response?.data?.detail || error.message || "Unable to calculate DCF.");
     } finally { setLoadingDcf(false); }
+  };
+
+  const runMultiples = async (event) => {
+    event.preventDefault();
+    setMultipleLoading(true); setMultipleResult(null); setMultipleError("");
+    try {
+      const payload = {};
+      for (const key of Object.keys(multipleForm)) {
+        const raw = multipleForm[key];
+        payload[key] = raw.trim() === "" ? null : requiredNumber(raw, key.replaceAll("_", " "));
+      }
+      const response = await api.post("/valuation/multiples", payload);
+      setMultipleResult(response.data);
+    } catch (error) {
+      setMultipleError(error.response?.data?.detail || error.message || "Unable to calculate multiples.");
+    } finally {
+      setMultipleLoading(false);
+    }
   };
 
   const runModel = async (event) => {
@@ -150,9 +191,53 @@ export default function ValuationWorkspace() {
               <div className="flex flex-wrap gap-4 mt-3">{dcf.discounted_cash_flows.map((value, index) => <div key={index} className="mono text-xs text-zinc-200">Y{index + 1}: {fmtNum(value)} {unit}</div>)}</div>
             </div>
             <p className="text-[11px] text-zinc-500 mt-3">EV = PV(forecast FCF) + PV(terminal value). Equity value = EV + cash − debt − minority interest. Intrinsic value per share = equity value ÷ shares outstanding.</p>
+            <div className="mt-5 border border-border p-4 overflow-x-auto">
+              <div className="mono text-[10px] text-amber tracking-widest uppercase">DCF sensitivity · intrinsic value per share</div>
+              {sensitivityError && <p role="alert" className="text-xs text-red-400 mt-2">{sensitivityError}</p>}
+              {sensitivity.length > 0 ? <table className="w-full min-w-[520px] mono text-xs mt-3">
+                <thead><tr className="text-zinc-500 border-b border-border">
+                  <th className="text-left p-2">WACC / terminal growth</th>
+                  {[...new Set(sensitivity.map((row) => row.terminal_growth))].map((value) => <th key={value} className="text-right p-2">{(value * 100).toFixed(1)}%</th>)}
+                </tr></thead>
+                <tbody>{[...new Set(sensitivity.map((row) => row.wacc))].map((rate) => <tr key={rate} className="border-b border-border">
+                  <td className="p-2 text-zinc-300">{(rate * 100).toFixed(1)}%</td>
+                  {[...new Set(sensitivity.map((row) => row.terminal_growth))].map((g) => {
+                    const cell = sensitivity.find((row) => row.wacc === rate && row.terminal_growth === g);
+                    return <td key={g} className="text-right p-2 text-zinc-100">{cell?.value_per_share === null || cell?.value_per_share === undefined ? "N/A" : "₹" + fmtNum(cell.value_per_share)}</td>;
+                  })}
+                </tr>)}</tbody>
+              </table> : !sensitivityError && <p className="text-xs text-zinc-500 mt-2">Sensitivity grid unavailable.</p>}
+              <p className="text-[10px] text-zinc-600 mt-3">The table changes WACC and terminal growth by ±2.0 and ±1.0 percentage points around your inputs. Invalid WACC/growth combinations remain unavailable.</p>
+            </div>
           </>}
         </div>
       </div>
+    </section>
+    <section className="border-b border-border">
+      <div className="section-header"><span>// RELATIVE VALUATION MULTIPLES</span><span>MANUAL SOURCE-DERIVED INPUTS</span></div>
+      <form onSubmit={runMultiples} className="p-5">
+        <p className="text-sm text-zinc-400 mb-4">Enter comparable market and financial values in the same currency and scale, sourced from the same date and reporting scope. Non-positive or missing denominators produce N/A.</p>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          {[
+            ["market_cap", "Market capitalisation"], ["enterprise_value", "Enterprise value"],
+            ["revenue", "Revenue"], ["ebitda", "EBITDA"], ["pat", "PAT"], ["book_equity", "Book equity"],
+          ].map(([key, label]) => <Field key={key} label={label} value={multipleForm[key]}
+            onChange={(value) => setMultipleForm((old) => ({ ...old, [key]: value }))} suffix={unit} />)}
+        </div>
+        <button disabled={multipleLoading} className="mt-5 px-6 py-3 bg-amber text-black mono text-xs tracking-widest disabled:opacity-50">
+          {multipleLoading ? "CALCULATING…" : "CALCULATE TRADING MULTIPLES"}
+        </button>
+        {multipleError && <p role="alert" className="text-xs text-red-400 mt-3">{multipleError}</p>}
+        {multipleResult && <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
+          {[
+            ["P/E", multipleResult.pe], ["P/B", multipleResult.pb],
+            ["EV / EBITDA", multipleResult.ev_ebitda], ["EV / Sales", multipleResult.ev_sales],
+          ].map(([label, value]) => <div key={label} className="border border-border p-4">
+            <div className="mono text-[10px] text-zinc-500">{label}</div>
+            <div className="mono text-xl text-zinc-100 mt-2">{value === null ? "N/A" : fmtNum(value, 2) + "x"}</div>
+          </div>)}
+        </div>}
+      </form>
     </section>
     <section>
       <div className="section-header"><span>// LINKED THREE-STATEMENT MODEL</span><span>5-YEAR PROJECTION</span></div>
