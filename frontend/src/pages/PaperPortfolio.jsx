@@ -67,7 +67,7 @@ export default function PaperPortfolio() {
     </div>
     <div className="grid grid-cols-1 md:grid-cols-3 border-b border-border">
       {[
-        ["Cost basis", allPriced ? totalCost : null],
+        ["Cost basis", totalCost],
         ["Observed market value", allPriced ? totalValue : null],
         ["Unrealised P/L", allPriced ? totalPnl : null],
       ].map(([label, value]) => <div key={label} className="p-5 border-r border-border">
