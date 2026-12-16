@@ -60,17 +60,17 @@ export default function Dashboard() {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4">
             {sectors.map((sec) => {
-              const positive = (sec.avg_change_pct || 0) >= 0;
+              const positive = sec.avg_change_pct !== null && sec.avg_change_pct !== undefined && sec.avg_change_pct >= 0;
               return (
                 <Link
                   key={sec.id}
                   to={`/sectors/${sec.id}`}
-                  className={`border-r border-b border-border p-4 hover:bg-[#101012] transition-colors ${positive ? "bg-pos-faint" : "bg-neg-faint"}`}
+                  className={`border-r border-b border-border p-4 hover:bg-[#101012] transition-colors ${sec.avg_change_pct === null ? "" : positive ? "bg-pos-faint" : "bg-neg-faint"}`}
                   data-testid={`sector-card-${sec.id}`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="text-sm font-medium text-zinc-100">{sec.name}</div>
-                    <div className={`mono text-xs ${colorClass(sec.avg_change_pct)}`}>{fmtPct(sec.avg_change_pct)}</div>
+                    <div className={`mono text-xs ${colorClass(sec.avg_change_pct)}`}>{sec.avg_change_pct === null ? "N/A" : fmtPct(sec.avg_change_pct)}</div>
                   </div>
                   <div className="mt-3 mono text-[10px] text-zinc-500 uppercase tracking-widest">
                     {sec.stock_count} stocks · {fmtCr(sec.market_cap_cr)}
@@ -91,7 +91,7 @@ export default function Dashboard() {
         {/* News feed */}
         <section className="border-b border-border" data-testid="news-feed-section">
           <div className="section-header">
-            <span className="flex items-center gap-2"><Newspaper className="w-3 h-3" /> // LIVE NEWS · INDIA</span>
+            <span className="flex items-center gap-2"><Newspaper className="w-3 h-3" /> // NEWS FEED · INDIA</span>
             <Link to="/news" className="text-amber hover:underline">ALL →</Link>
           </div>
           <div className="max-h-[600px] overflow-auto">
@@ -116,7 +116,7 @@ export default function Dashboard() {
               </a>
             ))}
             {!news.length && (
-              <div className="px-4 py-8 mono text-xs text-zinc-500">Loading news…</div>
+              <div className="px-4 py-8 mono text-xs text-zinc-500">No news observations available from RSS providers.</div>
             )}
           </div>
         </section>
