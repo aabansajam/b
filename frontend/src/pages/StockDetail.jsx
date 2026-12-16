@@ -1,189 +1,273 @@
-import React, { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import React, { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import { api, fmtNum, fmtPct, fmtCr, colorClass, cleanSymbol } from "@/lib/api";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts";
-import { Brain, AlertTriangle, TrendingUp } from "lucide-react";
+import { AlertTriangle, TrendingUp } from "lucide-react";
 
-const verdictColor = (v) => {
-  if (v?.includes("BULLISH")) return "#86EFAC";
-  if (v?.includes("BEARISH")) return "#FB923C";
-  if (v?.includes("NEUTRAL")) return "#FF9800";
+const trendColor = (value) => {
+  if (value?.includes("BULLISH")) return "#86EFAC";
+  if (value?.includes("BEARISH")) return "#FB923C";
+  if (value?.includes("NEUTRAL")) return "#FF9800";
   return "#71717A";
 };
+
+function CandlestickChart({ rows }) {
+  const width = 900;
+  const height = 320;
+  const pad = { top: 18, right: 58, bottom: 32, left: 14 };
+  const plotWidth = width - pad.left - pad.right;
+  const plotHeight = height - pad.top - pad.bottom;
+  const highs = rows.map((row) => row.high);
+  const lows = rows.map((row) => row.low);
+  const maxPrice = Math.max(...highs);
+  const minPrice = Math.min(...lows);
+  const range = maxPrice - minPrice || 1;
+  const y = (price) => pad.top + ((maxPrice - price) / range) * plotHeight;
+  const candleWidth = Math.max(2, Math.min(10, (plotWidth / rows.length) * 0.56));
+  const labelEvery = Math.max(1, Math.floor(rows.length / 6));
+
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label="Historical OHLC candlestick chart"
+      className="w-full h-full"
+      data-testid="candlestick-chart"
+    >
+      {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
+        const yy = pad.top + fraction * plotHeight;
+        const value = maxPrice - fraction * range;
+        return (
+          <g key={fraction}>
+            <line x1={pad.left} x2={width - pad.right} y1={yy} y2={yy} stroke="#27272A" strokeDasharray="3 5" />
+            <text x={width - pad.right + 7} y={yy + 4} fill="#71717A" fontSize="10">{fmtNum(value, 0)}</text>
+          </g>
+        );
+      })}
+      {rows.map((row, index) => {
+        const x = pad.left + ((index + 0.5) / rows.length) * plotWidth;
+        const up = row.close >= row.open;
+        const color = up ? "#4ADE80" : "#F87171";
+        const bodyTop = Math.min(y(row.open), y(row.close));
+        const bodyHeight = Math.max(1.5, Math.abs(y(row.open) - y(row.close)));
+        return (
+          <g key={`${row.date}-${index}`}>
+            <line x1={x} x2={x} y1={y(row.high)} y2={y(row.low)} stroke={color} strokeWidth="1.2" />
+            <rect
+              x={x - candleWidth / 2}
+              y={bodyTop}
+              width={candleWidth}
+              height={bodyHeight}
+              fill={color}
+              stroke={color}
+              strokeWidth="1"
+            />
+            {index % labelEvery === 0 && (
+              <text x={x} y={height - 10} textAnchor="middle" fill="#71717A" fontSize="9">{row.date}</text>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function Indicator({ label, value, suffix = "" }) {
+  return (
+    <div className="min-w-0">
+      <div className="mono text-[10px] uppercase tracking-widest text-zinc-500">{label}</div>
+      <div className="mono text-sm text-zinc-100 mt-1 break-words">{value === null || value === undefined ? "—" : `${value}${suffix}`}</div>
+    </div>
+  );
+}
 
 export default function StockDetail() {
   const { symbol } = useParams();
   const [data, setData] = useState(null);
   const [analysis, setAnalysis] = useState(null);
-  const [loadingAi, setLoadingAi] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    setData(null); setAnalysis(null);
-    const load = () => api.get(`/stocks/${symbol}`).then((r) => setData(r.data));
-    load();
-    const t = setInterval(load, 30000);
-    return () => clearInterval(t);
+    let active = true;
+    setLoading(true);
+    setError("");
+    setData(null);
+    setAnalysis(null);
+
+    const loadCompany = async () => {
+      try {
+        const response = await api.get(`/stocks/${encodeURIComponent(symbol)}`);
+        if (active) setData(response.data);
+      } catch (requestError) {
+        if (active) setError("Company data could not be retrieved from the backend.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    const loadAnalysis = async () => {
+      try {
+        const response = await api.get(`/stocks/${encodeURIComponent(symbol)}/analysis`);
+        if (active) setAnalysis(response.data);
+      } catch (requestError) {
+        if (active) setAnalysis(null);
+      }
+    };
+
+    loadCompany();
+    loadAnalysis();
+    return () => { active = false; };
   }, [symbol]);
 
-  useEffect(() => {
-    if (!symbol) return;
-    setLoadingAi(true);
-    api.get(`/stocks/${symbol}/analysis`).then((r) => setAnalysis(r.data)).finally(() => setLoadingAi(false));
-  }, [symbol]);
+  const chartData = useMemo(() => (data?.history || [])
+    .filter((row) => [row.open, row.high, row.low, row.close].every((value) => Number.isFinite(Number(value))))
+    .map((row) => ({
+      date: new Date(row.date).toLocaleDateString("en-IN", { month: "short", day: "numeric" }),
+      open: Number(row.open),
+      high: Number(row.high),
+      low: Number(row.low),
+      close: Number(row.close),
+    })), [data]);
 
-  if (!data) return <div className="p-8 mono text-sm text-zinc-500" data-testid="stock-loading">Loading {symbol}…</div>;
+  if (loading) {
+    return <div className="p-8 mono text-sm text-zinc-500" data-testid="stock-loading">Loading {symbol}…</div>;
+  }
+  if (error || !data) {
+    return <div className="p-8 mono text-sm text-zinc-500" data-testid="stock-error">{error || "Company record unavailable."}</div>;
+  }
 
-  const q = data.quote;
-  const chartData = (data.history || []).map((h) => ({
-    date: new Date(h.date).toLocaleDateString("en-IN", { month: "short", day: "numeric" }),
-    close: h.close,
-  }));
+  const quote = data.quote || {};
+  const technical = analysis?.technical || {};
+  const exchange = symbol?.endsWith(".BO") ? "BSE" : "NSE";
 
   return (
     <div className="grid-bg" data-testid="stock-detail-page">
-      {/* Header */}
       <div className="border-b border-border p-6 flex items-start justify-between gap-6 flex-wrap">
         <div>
-          <div className="mono text-[10px] uppercase tracking-widest text-amber">
-            {data.sector?.name || "STOCK"} · NSE
-          </div>
+          <div className="mono text-[10px] uppercase tracking-widest text-amber">{data.sector?.name || "STOCK"} · {exchange}</div>
           <div className="text-4xl mt-1 text-zinc-100">{data.name}</div>
           <div className="mono text-sm text-zinc-500 mt-1">{cleanSymbol(symbol)} · {symbol}</div>
         </div>
-        <div className="text-right">
-          <div className="mono text-5xl text-zinc-100" data-testid="stock-price">₹{fmtNum(q.price)}</div>
-          <div className={`mono text-lg ${colorClass(q.change_pct)}`} data-testid="stock-change">
-            {fmtNum(q.change)} · {fmtPct(q.change_pct)}
+        <div className="text-right max-w-xl">
+          <div className="mono text-5xl text-zinc-100" data-testid="stock-price">
+            {quote.available && quote.price !== null ? `₹${fmtNum(quote.price)}` : "—"}
+          </div>
+          <div className={`mono text-lg ${quote.change_pct === null ? "text-zinc-500" : colorClass(quote.change_pct)}`} data-testid="stock-change">
+            {quote.change_pct === null || quote.change_pct === undefined
+              ? "CHANGE UNAVAILABLE"
+              : `${fmtNum(quote.change)} · ${fmtPct(quote.change_pct)}`}
           </div>
           <div className="mono text-[10px] text-zinc-600 uppercase tracking-widest mt-1">
-            {q.available
-              ? `${q.source} · Delay: ${q.delay_status} · Retrieved ${q.retrieved_at ? new Date(q.retrieved_at).toLocaleString("en-IN") : "unknown"}`
-              : `QUOTE UNAVAILABLE · ${q.error || "Provider data unavailable"}`}
+            {quote.available
+              ? `${quote.source} · Delay: ${quote.delay_status} · Retrieved ${quote.retrieved_at ? new Date(quote.retrieved_at).toLocaleString("en-IN") : "unknown"}`
+              : `QUOTE UNAVAILABLE · ${quote.error || "Provider data unavailable"}`}
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3">
-        {/* Chart */}
         <div className="lg:col-span-2 border-r border-b border-border">
-          <div className="section-header"><span>// PRICE · 3 MONTHS</span></div>
+          <div className="section-header">
+            <span>// DAILY OHLC · PROVIDER HISTORY</span>
+            <span className="mono text-[10px] text-zinc-500">SOURCE: {chartData.length ? "YFINANCE ADAPTER" : "UNAVAILABLE"}</span>
+          </div>
           <div className="p-4 h-[360px]" data-testid="stock-chart">
             {chartData.length > 0 ? (
-            <ResponsiveContainer>
-              <AreaChart data={chartData}>
-                <defs>
-                  <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#FF9800" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="#FF9800" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#71717A", fontFamily: "JetBrains Mono" }} axisLine={{ stroke: "#27272A" }} tickLine={false} interval="preserveStartEnd" />
-                <YAxis tick={{ fontSize: 10, fill: "#71717A", fontFamily: "JetBrains Mono" }} axisLine={{ stroke: "#27272A" }} tickLine={false} domain={["dataMin", "dataMax"]} />
-                <Tooltip contentStyle={{ background: "#0A0A0A", border: "1px solid #27272A", fontFamily: "JetBrains Mono", fontSize: 11 }} />
-                <Area type="monotone" dataKey="close" stroke="#FF9800" strokeWidth={2} fill="url(#g)" />
-              </AreaChart>
-            </ResponsiveContainer>
+              <CandlestickChart rows={chartData} />
             ) : (
               <div className="h-full flex items-center justify-center mono text-xs text-zinc-500">
-                Historical price data is unavailable from the configured provider.
+                Historical OHLC data is unavailable from the configured provider.
               </div>
             )}
           </div>
-
-          {/* Stats grid */}
           <div className="grid grid-cols-4 border-t border-border">
             {[
-              ["Open", fmtNum(q.open)],
-              ["High", fmtNum(q.high)],
-              ["Low", fmtNum(q.low)],
-              ["Prev Close", fmtNum(q.prev_close)],
-              ["Volume", Number(q.volume || 0).toLocaleString("en-IN")],
-              ["Market Cap", fmtCr(data.meta.market_cap_cr)],
-              ["P/E", fmtNum(data.meta.pe, 1)],
+              ["Open", fmtNum(quote.open)],
+              ["High", fmtNum(quote.high)],
+              ["Low", fmtNum(quote.low)],
+              ["Previous close", fmtNum(quote.prev_close)],
+              ["Volume", quote.volume === null || quote.volume === undefined ? "—" : Number(quote.volume).toLocaleString("en-IN")],
+              ["Market cap", fmtCr(data.meta?.market_cap_cr)],
+              ["P/E", fmtNum(data.meta?.pe, 1)],
               ["Sector", data.sector?.name || "—"],
-            ].map(([k, v]) => (
-              <div key={k} className="p-4 border-r border-b border-border last:border-r-0" data-testid={`stat-${k.toLowerCase().replace(/\s/g, '-')}`}>
-                <div className="mono text-[10px] uppercase tracking-widest text-zinc-500">{k}</div>
-                <div className="mono text-base text-zinc-100 mt-1">{v}</div>
+            ].map(([label, value]) => (
+              <div key={label} className="p-4 border-r border-b border-border" data-testid={`stat-${label.toLowerCase().replace(/\s/g, '-')}`}>
+                <div className="mono text-[10px] uppercase tracking-widest text-zinc-500">{label}</div>
+                <div className="mono text-sm text-zinc-100 mt-1">{value}</div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* AI Verdict */}
-        <div className="border-b border-border" data-testid="ai-analysis-panel">
-          <div className="section-header"><span className="flex items-center gap-2"><Brain className="w-3 h-3" /> // AI VERDICT</span></div>
-          {!analysis && (
-            <div className="p-6 mono text-xs text-zinc-500">{loadingAi ? "Computing signals…" : ""}</div>
-          )}
+        <div className="border-b border-border" data-testid="technical-analysis-panel">
+          <div className="section-header"><span>// TECHNICAL ANALYSIS</span></div>
+          {!analysis && <div className="p-6 mono text-xs text-zinc-500">Technical indicators unavailable.</div>}
           {analysis && (
             <div className="p-6">
-              <div className="mono text-[10px] uppercase tracking-widest text-zinc-500">Verdict</div>
-              <div
-                className="mono text-3xl mt-1 tracking-tight"
-                style={{ color: verdictColor(analysis.technical.verdict) }}
-                data-testid="ai-verdict"
-              >
-                {analysis.technical.verdict}
+              <div className="mono text-[10px] uppercase tracking-widest text-zinc-500">Trend assessment · Not a recommendation</div>
+              <div className="mono text-2xl mt-1" style={{ color: trendColor(technical.verdict) }} data-testid="technical-trend">
+                {technical.verdict || "UNAVAILABLE"}
               </div>
               <div className="mt-2 flex items-center gap-3">
                 <div className="flex-1 h-2 bg-[#1a1a1c]">
-                  <div
-                    className="h-full"
-                    style={{ width: `${Number(analysis.technical.score || 0)}%`, background: verdictColor(analysis.technical.verdict) }}
-                  />
+                  <div className="h-full" style={{ width: `${Number(technical.score || 0)}%`, background: trendColor(technical.verdict) }} />
                 </div>
-                <span className="mono text-xs text-zinc-300">{analysis.technical.score === null ? "—" : `${analysis.technical.score}/100`}</span>
+                <span className="mono text-xs text-zinc-300">{technical.score === null || technical.score === undefined ? "—" : `${technical.score}/100`}</span>
               </div>
-
-              <div className="mt-6 grid grid-cols-3 gap-3 mono text-xs">
-                <div><div className="text-zinc-500 text-[10px] uppercase">RSI</div><div className="text-zinc-100">{analysis.technical.rsi}</div></div>
-                <div><div className="text-zinc-500 text-[10px] uppercase">SMA20</div><div className="text-zinc-100">{fmtNum(analysis.technical.sma20)}</div></div>
-                <div><div className="text-zinc-500 text-[10px] uppercase">SMA50</div><div className="text-zinc-100">{fmtNum(analysis.technical.sma50)}</div></div>
+              <div className="mt-6 grid grid-cols-2 gap-4">
+                <Indicator label="RSI · 14" value={technical.rsi} />
+                <Indicator label="SMA · 20" value={fmtNum(technical.sma20)} />
+                <Indicator label="SMA · 50" value={fmtNum(technical.sma50)} />
+                <Indicator label="MACD" value={fmtNum(technical.macd?.line, 4)} />
+                <Indicator label="MACD signal" value={fmtNum(technical.macd?.signal, 4)} />
+                <Indicator label="MACD histogram" value={fmtNum(technical.macd?.histogram, 4)} />
+                <Indicator label="Bollinger upper" value={fmtNum(technical.bollinger_bands?.upper)} />
+                <Indicator label="Bollinger middle" value={fmtNum(technical.bollinger_bands?.middle)} />
+                <Indicator label="Bollinger lower" value={fmtNum(technical.bollinger_bands?.lower)} />
+                <Indicator label="Volume vs 20D avg" value={technical.volume_vs_average_pct === null || technical.volume_vs_average_pct === undefined ? "—" : fmtNum(technical.volume_vs_average_pct)} suffix={technical.volume_vs_average_pct === null || technical.volume_vs_average_pct === undefined ? "" : "%"} />
               </div>
 
               <div className="mt-6">
-                <div className="mono text-[10px] uppercase tracking-widest text-amber">Signals</div>
+                <div className="mono text-[10px] uppercase tracking-widest text-amber">Indicator notes</div>
                 <ul className="mt-2 space-y-1.5 text-xs text-zinc-300">
-                  {analysis.technical.reasons.map((r, i) => (
-                    <li key={i} className="flex gap-2"><span className="text-amber">›</span>{r}</li>
+                  {(technical.reasons || []).map((reason, index) => (
+                    <li key={index} className="flex gap-2"><span className="text-amber">›</span>{reason}</li>
                   ))}
                 </ul>
               </div>
 
               <div className="mt-6 pt-6 border-t border-border">
                 <div className="mono text-[10px] uppercase tracking-widest text-cyan flex items-center gap-2">
-                  <TrendingUp className="w-3 h-3" /> Analyst Note
+                  <TrendingUp className="w-3 h-3" /> AI RESEARCH STATUS
                 </div>
                 <p className="text-sm text-zinc-200 leading-relaxed mt-2" data-testid="ai-commentary">
                   {analysis.ai_commentary}
                 </p>
               </div>
-
               <div className="mt-6 pt-4 border-t border-border flex items-start gap-2 text-[10px] mono text-zinc-600">
                 <AlertTriangle className="w-3 h-3 mt-0.5" />
-                Rule-based + AI. Not financial advice.
+                Technical trend indicators are descriptive, not investment recommendations.
               </div>
             </div>
           )}
         </div>
       </div>
 
-      {/* News */}
       <div className="border-b border-border">
-        <div className="section-header"><span>// RELATED NEWS</span></div>
+        <div className="section-header"><span>// RELATED MARKET NEWS · RSS</span></div>
         <div>
-          {(analysis?.news || []).map((n, idx) => (
-            <a key={idx} href={n.link} target="_blank" rel="noreferrer" className="block px-4 py-3 cmd-row flex items-start gap-3" data-testid={`stock-news-${idx}`}>
-              <div className="mono text-[10px] text-zinc-600 min-w-[80px]">{n.published ? new Date(n.published).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" }) : "DATE UNKNOWN"}</div>
+          {(analysis?.news || []).map((item, index) => (
+            <a key={item.id || index} href={item.link} target="_blank" rel="noreferrer" className="block px-4 py-3 cmd-row flex items-start gap-3" data-testid={`stock-news-${index}`}>
+              <div className="mono text-[10px] text-zinc-600 min-w-[90px]">
+                {item.published ? new Date(item.published).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" }) : "DATE UNKNOWN"}
+              </div>
               <div className="flex-1">
-                <div className="text-sm text-zinc-100">{n.title}</div>
-                <div className="mono text-[10px] text-amber uppercase tracking-widest mt-1">{n.source}</div>
+                <div className="text-sm text-zinc-100">{item.title}</div>
+                <div className="mono text-[10px] text-amber uppercase tracking-widest mt-1">{item.source}</div>
               </div>
             </a>
           ))}
           {analysis && (analysis.news?.length || 0) === 0 && (
-            <div className="p-6 mono text-xs text-zinc-500">No directly related headlines.</div>
+            <div className="p-6 mono text-xs text-zinc-500">No related RSS headlines were returned.</div>
           )}
         </div>
       </div>
