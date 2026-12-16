@@ -15,6 +15,7 @@ from market import get_quote, get_quotes, get_history
 from news import fetch_news, fetch_news_for_query
 from analysis import technical_signal, ai_commentary, ai_allocation
 from valuation import calculate_dcf
+from providers.fmp import FinancialModelingPrepClient, FMPProviderError
 
 mongo_url = os.environ.get("MONGO_URL")
 db_name = os.environ.get("DB_NAME")
@@ -210,6 +211,45 @@ async def recommend(payload: dict):
     risk = payload.get("risk", "medium")
     horizon = payload.get("horizon", "5y")
     return await ai_allocation(amount, risk, horizon)
+
+
+fmp_client = FinancialModelingPrepClient()
+
+
+@api_router.get("/providers")
+async def provider_status():
+    return {
+        "providers": [
+            {
+                "id": "fmp",
+                "name": "Financial Modeling Prep",
+                "configured": bool(fmp_client.api_key),
+                "status": "configured" if fmp_client.api_key else "not_configured",
+                "indian_symbol_coverage": "not_verified",
+            },
+            {
+                "id": "yfinance",
+                "name": "Yahoo Finance via yfinance",
+                "configured": True,
+                "status": "unofficial",
+                "delay_status": "unknown",
+            },
+        ]
+    }
+
+
+@api_router.get("/companies/{symbol}/financial-statements")
+async def company_financial_statements(
+    symbol: str,
+    period: str = "annual",
+    limit: int = 5,
+):
+    try:
+        return await fmp_client.get_financial_statements(symbol, period, limit)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except FMPProviderError as exc:
+        raise HTTPException(exc.status_code, str(exc))
 
 
 @api_router.get("/health")
