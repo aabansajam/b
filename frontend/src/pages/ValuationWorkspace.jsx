@@ -28,6 +28,9 @@ export default function ValuationWorkspace() {
   const [unit, setUnit] = useState("INR crore");
   const [fcfs, setFcfs] = useState("");
   const [wacc, setWacc] = useState("");
+  const [waccForm, setWaccForm] = useState({ cost_of_equity: "", cost_of_debt: "", tax_rate: "", market_value_equity: "", market_value_debt: "" });
+  const [waccError, setWaccError] = useState("");
+  const [waccLoading, setWaccLoading] = useState(false);
   const [growth, setGrowth] = useState("");
   const [cash, setCash] = useState("");
   const [debt, setDebt] = useState("");
@@ -87,6 +90,22 @@ export default function ValuationWorkspace() {
     } catch (error) {
       setDcfError(error.response?.data?.detail || error.message || "Unable to calculate DCF.");
     } finally { setLoadingDcf(false); }
+  };
+
+  const runWacc = async (event) => {
+    event.preventDefault(); setWaccLoading(true); setWaccError("");
+    try {
+      const payload = {};
+      for (const key of Object.keys(waccForm)) {
+        payload[key] = requiredNumber(waccForm[key], key.replaceAll("_", " ")) / 100;
+      }
+      payload.market_value_equity = requiredNumber(waccForm.market_value_equity, "Market value of equity");
+      payload.market_value_debt = requiredNumber(waccForm.market_value_debt, "Market value of debt");
+      const response = await api.post("/valuation/wacc", payload);
+      setWacc((response.data.wacc * 100).toFixed(2));
+    } catch (error) {
+      setWaccError(error.response?.data?.detail || error.message || "Unable to calculate WACC.");
+    } finally { setWaccLoading(false); }
   };
 
   const runMultiples = async (event) => {
@@ -158,6 +177,26 @@ export default function ValuationWorkspace() {
         <input value={unit} onChange={(e) => setUnit(e.target.value)} className="w-full mt-1 px-3 py-2 bg-[#09090b] border border-border mono text-sm text-zinc-100" />
       </label>
     </div>
+    <section className="border-b border-border p-5">
+      <div className="mono text-[10px] uppercase tracking-widest text-amber">// WEIGHTED AVERAGE COST OF CAPITAL</div>
+      <p className="text-sm text-zinc-400 mt-2">Calculate WACC from your sourced cost-of-equity, cost-of-debt, tax and market-value assumptions. All rates are entered as percentages; capital values use the worksheet currency and scale.</p>
+      <form onSubmit={runWacc} className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-4">
+        {[
+          ["cost_of_equity", "Cost of equity %"],
+          ["cost_of_debt", "Pre-tax cost of debt %"],
+          ["tax_rate", "Tax rate %"],
+          ["market_value_equity", "Market value equity"],
+          ["market_value_debt", "Market value debt"],
+        ].map(([key, label]) => <Field key={key} label={label} value={waccForm[key]}
+          onChange={(value) => setWaccForm((old) => ({ ...old, [key]: value }))}
+          suffix={key.includes("value_") ? unit : "%"} />)}
+        <div className="md:col-span-5 flex items-center gap-4 flex-wrap">
+          <button disabled={waccLoading} className="px-5 py-2 bg-amber text-black mono text-xs tracking-widest disabled:opacity-50">{waccLoading ? "CALCULATING…" : "CALCULATE WACC"}</button>
+          {waccError && <span role="alert" className="text-xs text-red-400">{waccError}</span>}
+          {wacc !== "" && <span className="mono text-sm text-zinc-100">Calculated DCF WACC: {wacc}%</span>}
+        </div>
+      </form>
+    </section>
     <section className="border-b border-border">
       <div className="section-header"><span>// DISCOUNTED CASH FLOW VALUATION</span><span>GORDON GROWTH TERMINAL VALUE</span></div>
       <div className="grid grid-cols-1 lg:grid-cols-3">
