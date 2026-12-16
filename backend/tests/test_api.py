@@ -135,3 +135,31 @@ def test_three_statement_endpoint_returns_balanced_projection():
     projection = body["projections"][0]
     assert projection["checks"]["balance_sheet_balances"] is True
     assert projection["checks"]["cash_roll_forward_balances"] is True
+
+
+
+def test_comparable_valuation_endpoint_returns_peer_median_calculation():
+    response = client.post(
+        "/api/valuation/comparable",
+        json={
+            "company_metrics": {
+                "eps": 20,
+                "book_value_per_share": 100,
+                "ebitda_crore": 500,
+                "revenue_crore": 2000,
+                "net_debt_crore": 300,
+                "shares_outstanding_crore": 100,
+            },
+            "peer_multiples": {
+                "pe": [10, 12, 14],
+                "pb": [2, 3, 4],
+                "ev_ebitda": [8, 10, 12],
+                "ev_sales": [1, 2, 3],
+            },
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "calculated_from_user_inputs"
+    assert body["results"]["pe"]["peer_median_multiple"] == 12
+    assert body["results"]["pe"]["implied_value_per_share_inr"] == 240
