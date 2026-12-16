@@ -60,7 +60,7 @@ export default function SearchPalette({ open, onClose }) {
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search any NSE stock by name or symbol…"
+            placeholder="Search indexed companies by name or symbol…"
             className="flex-1 bg-transparent outline-none text-sm text-zinc-100 placeholder-zinc-500 mono"
             data-testid="search-palette-input"
           />
