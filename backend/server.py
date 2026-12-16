@@ -15,9 +15,9 @@ from market import get_quote, get_quotes, get_history
 from news import fetch_news, fetch_news_for_query
 from analysis import technical_signal, ai_commentary, ai_allocation
 
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+mongo_url = os.environ.get("MONGO_URL")
+client = AsyncIOMotorClient(mongo_url) if mongo_url else None
+db = client[os.environ.get("DB_NAME", "terminal99")] if client else None
 
 app = FastAPI(title="Terminal99 — Indian Markets")
 api_router = APIRouter(prefix="/api")
@@ -52,12 +52,13 @@ async def sectors():
     for sec in SECTORS:
         sec_stocks = [s for s in STOCKS if s[2] == sec["id"]]
         quotes = get_quotes([s[0] for s in sec_stocks[:5]])
-        avg_change = sum(q["change_pct"] for q in quotes) / len(quotes) if quotes else 0
-        total_mcap = sum(s[3] for s in sec_stocks)
+        observed_changes = [q["change_pct"] for q in quotes if q.get("change_pct") is not None]
+        avg_change = round(sum(observed_changes) / len(observed_changes), 2) if observed_changes else None
+        total_mcap = None
         out.append({
             **sec,
             "stock_count": len(sec_stocks),
-            "avg_change_pct": round(avg_change, 2),
+            "avg_change_pct": avg_change,
             "market_cap_cr": total_mcap,
             "top_stocks": [{"symbol": s[0], "name": s[1]} for s in sec_stocks[:3]],
         })
@@ -76,12 +77,13 @@ async def sector_detail(sector_id: str):
     for s in sec_stocks:
         q = qmap.get(s[0], {})
         stocks_out.append({
-            "symbol": s[0], "name": s[1], "market_cap_cr": s[3], "pe": s[4],
+            "symbol": s[0], "name": s[1], "market_cap_cr": None, "pe": None,
             "price": q.get("price"), "change": q.get("change"), "change_pct": q.get("change_pct"),
             "volume": q.get("volume"),
         })
-    avg_change = sum(s["change_pct"] or 0 for s in stocks_out) / len(stocks_out) if stocks_out else 0
-    return {"sector": sec, "stocks": stocks_out, "avg_change_pct": round(avg_change, 2)}
+    observed_changes = [s["change_pct"] for s in stocks_out if s["change_pct"] is not None]
+    avg_change = round(sum(observed_changes) / len(observed_changes), 2) if observed_changes else None
+    return {"sector": sec, "stocks": stocks_out, "avg_change_pct": avg_change}
 
 
 # ---------- STOCKS ----------
@@ -225,4 +227,5 @@ logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    client.close()
+    if client is not None:
+        client.close()
