@@ -53,15 +53,13 @@ def resolve_indian_symbol(yahoo_symbol: str) -> dict[str, Any]:
     payload = _request("search-symbol", {"query": cleaned, "limit": 50})
     if not isinstance(payload, list):
         raise FMPProviderError("FMP symbol search returned an unexpected response")
-    candidates = [
-        item for item in payload
-        if isinstance(item, dict) and _exchange_name(item) in {"NSE", "BSE"}
-    ]
     preferred = "NSE" if yahoo_symbol.upper().endswith(".NS") else (
         "BSE" if yahoo_symbol.upper().endswith(".BO") else None
     )
-    if preferred:
-        candidates.sort(key=lambda item: _exchange_name(item) != preferred)
+    candidates = [
+        item for item in payload
+        if isinstance(item, dict) and _exchange_name(item) in ({"NSE"} if preferred == "NSE" else {"BSE"} if preferred == "BSE" else {"NSE", "BSE"})
+    ]
     exact = [item for item in candidates if str(item.get("symbol", "")).upper() == cleaned]
     selected = (exact or candidates)
     if not selected:
