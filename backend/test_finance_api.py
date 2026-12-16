@@ -68,6 +68,18 @@ class FinancialApiTests(unittest.TestCase):
         self.assertEqual(listing["exchange"], "NSE")
         self.assertEqual(listing["symbol"], "RELIANCE.NS")
 
+
+    def test_fmp_company_search_filters_to_indian_exchanges(self):
+        with patch.object(fmp, "_request", return_value=[
+            {"symbol": "RELIANCE", "name": "Reliance Industries", "exchange": "National Stock Exchange", "exchangeShortName": "NSE", "currency": "INR"},
+            {"symbol": "RELIANCE", "name": "Reliance Industries US ADR", "exchangeShortName": "NYSE", "currency": "USD"},
+            {"symbol": "500325", "name": "Reliance Industries", "exchangeShortName": "BSE", "currency": "INR"},
+        ]):
+            matches = fmp.search_indian_symbols("Reliance", limit=10)
+        self.assertEqual([row["exchange"] for row in matches], ["NSE", "BSE"])
+        self.assertEqual(matches[0]["symbol"], "RELIANCE.NS")
+        self.assertEqual(matches[1]["symbol"], "500325.BO")
+
     def test_fmp_statement_parser_preserves_periods_and_null_facts(self):
         table = fmp._statement_table([
             {"symbol": "RELIANCE.NS", "date": "2025-03-31", "reportedCurrency": "INR",
