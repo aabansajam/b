@@ -15,6 +15,7 @@ from market import get_quote, get_quotes, get_history
 from news import fetch_news, fetch_news_for_query
 from analysis import technical_signal, ai_commentary, ai_allocation
 from valuation import calculate_dcf
+from modelling import build_three_statement_model
 from providers.fmp import FinancialModelingPrepClient, FMPProviderError
 
 mongo_url = os.environ.get("MONGO_URL")
@@ -267,6 +268,17 @@ async def health():
         "market_data_provider": "Yahoo Finance via yfinance (unofficial)",
         "market_data_delay_status": "unknown",
     }
+
+
+@api_router.post("/models/three-statement")
+async def three_statement_model(payload: dict):
+    try:
+        historical = payload.get("historical")
+        assumptions = payload.get("assumptions")
+        years = payload.get("years", 5)
+        return build_three_statement_model(historical, assumptions, years=years)
+    except (ValueError, ArithmeticError) as exc:
+        raise HTTPException(422, str(exc))
 
 
 @api_router.post("/valuation/dcf")
