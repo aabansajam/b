@@ -5,9 +5,12 @@ not claim that the figures are audited or exchange-certified; verify against iss
 """
 from datetime import datetime, timezone
 import math
+import os
 from typing import Any
 
 import yfinance as yf
+
+from providers.fmp import FMPProviderError, get_fmp_financials, get_fmp_profile
 
 
 def _period_label(value: Any) -> str:
@@ -42,6 +45,23 @@ def get_company_financials(symbol: str, frequency: str = "annual") -> dict:
     """Return raw reported provider line-items; missing statements are empty, not zero."""
     if frequency not in ("annual", "quarterly"):
         raise ValueError("frequency must be annual or quarterly")
+    if os.getenv("FMP_API_KEY"):
+        try:
+            return get_fmp_financials(symbol, frequency)
+        except FMPProviderError as exc:
+            return {
+                "symbol": symbol, "frequency": frequency, "status": "unavailable",
+                "source": "Financial Modeling Prep stable API",
+                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                "currency": None, "unit": None, "reporting_scope": None,
+                "statements": {
+                    "income_statement": {"periods": [], "line_items": []},
+                    "balance_sheet": {"periods": [], "line_items": []},
+                    "cash_flow_statement": {"periods": [], "line_items": []},
+                },
+                "message": str(exc),
+                "limitations": ["Provider access failed; no fallback provider was silently substituted."],
+            }
     ticker = yf.Ticker(symbol)
     if frequency == "annual":
         statement_names = {
@@ -86,6 +106,17 @@ def get_company_financials(symbol: str, frequency: str = "annual") -> dict:
 
 def get_company_profile(symbol: str) -> dict:
     """Fetch a best-effort company profile; never synthesize missing fields."""
+    if os.getenv("FMP_API_KEY"):
+        try:
+            return get_fmp_profile(symbol)
+        except FMPProviderError as exc:
+            return {
+                "symbol": symbol, "status": "unavailable",
+                "source": "Financial Modeling Prep stable API",
+                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                "profile": {}, "message": str(exc),
+                "limitations": ["Provider access failed; no fallback provider was silently substituted."],
+            }
     try:
         info = yf.Ticker(symbol).get_info()
         fields = {
