@@ -1,11 +1,20 @@
-"""yfinance market data helpers with caching."""
+"""Market data adapter.
+
+Yahoo Finance through yfinance is an unofficial third-party source. It may be delayed,
+incomplete, or unavailable. Never label these observations as exchange real-time data.
+"""
+from datetime import datetime, timezone
+import math
 import time
-import random
-from typing import Dict, List, Optional
+from typing import Dict, List
 import yfinance as yf
 
 _CACHE: Dict[str, dict] = {}
-_CACHE_TTL = 30  # seconds
+_CACHE_TTL = 30
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 def _cache_get(key: str):
@@ -15,108 +24,97 @@ def _cache_get(key: str):
     return None
 
 
-def _cache_set(key: str, v):
-    _CACHE[key] = {"t": time.time(), "v": v}
+def _cache_set(key: str, value):
+    _CACHE[key] = {"t": time.time(), "v": value}
 
 
-def _fallback_quote(symbol: str) -> dict:
-    """Deterministic-ish fallback when yfinance fails."""
-    random.seed(hash(symbol) % (2**32))
-    base = 500 + random.random() * 3500
-    change_pct = (random.random() - 0.5) * 5
-    price = base * (1 + change_pct / 100)
+def _unavailable_quote(symbol: str, reason: str = "Provider returned no usable quote") -> dict:
     return {
-        "symbol": symbol,
-        "price": round(price, 2),
-        "change": round(price - base, 2),
-        "change_pct": round(change_pct, 2),
-        "prev_close": round(base, 2),
-        "open": round(base * 0.998, 2),
-        "high": round(price * 1.01, 2),
-        "low": round(price * 0.99, 2),
-        "volume": random.randint(100000, 5000000),
-        "currency": "INR",
-        "source": "fallback",
+        "symbol": symbol, "price": None, "change": None, "change_pct": None,
+        "prev_close": None, "open": None, "high": None, "low": None, "volume": None,
+        "currency": None, "source": "Yahoo Finance via yfinance (unofficial)",
+        "status": "unavailable", "latency_status": "unknown; not exchange-certified real-time",
+        "fetched_at": _now(), "message": reason,
     }
 
 
 def get_quote(symbol: str) -> dict:
     cached = _cache_get(f"q:{symbol}")
-    if cached:
+    if cached is not None:
         return cached
     try:
-        t = yf.Ticker(symbol)
-        info = t.fast_info
+        info = yf.Ticker(symbol).fast_info
         price = info.get("last_price") or info.get("lastPrice")
         prev = info.get("previous_close") or info.get("previousClose")
-        if price and prev:
-            change = price - prev
-            pct = (change / prev) * 100 if prev else 0
-            quote = {
-                "symbol": symbol,
-                "price": round(float(price), 2),
-                "change": round(float(change), 2),
-                "change_pct": round(float(pct), 2),
-                "prev_close": round(float(prev), 2),
-                "open": round(float(info.get("open") or info.get("openPrice") or prev), 2),
-                "high": round(float(info.get("day_high") or info.get("dayHigh") or price), 2),
-                "low": round(float(info.get("day_low") or info.get("dayLow") or price), 2),
-                "volume": int(info.get("last_volume") or info.get("lastVolume") or 0),
-                "currency": "INR",
-                "source": "yfinance",
-            }
-            _cache_set(f"q:{symbol}", quote)
-            return quote
-    except Exception:
-        pass
-    q = _fallback_quote(symbol)
-    _cache_set(f"q:{symbol}", q)
-    return q
+        if price is None or prev is None or float(prev) == 0:
+            quote = _unavailable_quote(symbol)
+        else:
+            price, prev = float(price), float(prev)
+            if not math.isfinite(price) or not math.isfinite(prev) or price <= 0 or prev <= 0:
+                quote = _unavailable_quote(symbol, "Provider returned invalid price fields")
+            else:
+                def opt_num(*keys):
+                    for key in keys:
+                        value = info.get(key)
+                        if value is not None:
+                            try:
+                                value = float(value)
+                                return round(value, 2) if math.isfinite(value) else None
+                            except (TypeError, ValueError):
+                                continue
+                    return None
+
+                quote = {
+                    "symbol": symbol, "price": round(price, 2),
+                    "change": round(price - prev, 2),
+                    "change_pct": round((price - prev) / prev * 100, 2),
+                    "prev_close": round(prev, 2),
+                    "open": opt_num("open", "openPrice"),
+                    "high": opt_num("day_high", "dayHigh"),
+                    "low": opt_num("day_low", "dayLow"),
+                    "volume": opt_num("last_volume", "lastVolume"),
+                    "currency": info.get("currency") or None,
+                    "source": "Yahoo Finance via yfinance (unofficial)",
+                    "status": "available",
+                    "latency_status": "unknown; not exchange-certified real-time",
+                    "fetched_at": _now(),
+                    "message": None,
+                }
+    except Exception as exc:
+        quote = _unavailable_quote(symbol, f"Market data provider unavailable ({type(exc).__name__})")
+    _cache_set(f"q:{symbol}", quote)
+    return quote
 
 
 def get_quotes(symbols: List[str]) -> List[dict]:
-    return [get_quote(s) for s in symbols]
+    return [get_quote(symbol) for symbol in symbols]
 
 
 def get_history(symbol: str, period: str = "1mo", interval: str = "1d") -> List[dict]:
     key = f"h:{symbol}:{period}:{interval}"
     cached = _cache_get(key)
-    if cached:
+    if cached is not None:
         return cached
     try:
-        t = yf.Ticker(symbol)
-        df = t.history(period=period, interval=interval)
-        if df is not None and not df.empty:
-            data = []
-            for idx, row in df.iterrows():
-                data.append({
-                    "date": idx.isoformat(),
+        frame = yf.Ticker(symbol).history(period=period, interval=interval)
+        if frame is None or frame.empty:
+            result = []
+        else:
+            result = []
+            for index, row in frame.iterrows():
+                values = [row.get(k) for k in ("Open", "High", "Low", "Close")]
+                if any(value is None or not math.isfinite(float(value)) for value in values):
+                    continue
+                result.append({
+                    "date": index.isoformat(),
                     "open": round(float(row["Open"]), 2),
                     "high": round(float(row["High"]), 2),
                     "low": round(float(row["Low"]), 2),
                     "close": round(float(row["Close"]), 2),
-                    "volume": int(row["Volume"]),
+                    "volume": int(row.get("Volume", 0) or 0),
+                    "source": "Yahoo Finance via yfinance (unofficial)",
                 })
-            _cache_set(key, data)
-            return data
     except Exception:
-        pass
-    # Fallback synthetic series
-    random.seed(hash(symbol + period) % (2**32))
-    base = 1000 + random.random() * 2500
-    data = []
-    from datetime import datetime, timedelta, timezone
-    points = {"1d": 24, "5d": 30, "1mo": 30, "3mo": 60, "1y": 250}.get(period, 30)
-    for i in range(points):
-        ch = (random.random() - 0.48) * base * 0.02
-        base = max(50, base + ch)
-        data.append({
-            "date": (datetime.now(timezone.utc) - timedelta(days=points - i)).isoformat(),
-            "open": round(base * 0.998, 2),
-            "high": round(base * 1.01, 2),
-            "low": round(base * 0.99, 2),
-            "close": round(base, 2),
-            "volume": random.randint(100000, 5000000),
-        })
-    _cache_set(key, data)
-    return data
+        result = []
+    _cache_set(key, result)
+    return result
