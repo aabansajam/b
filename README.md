@@ -21,9 +21,10 @@ Terminal99 is an in-progress research application for Indian listed companies. I
 - No verified NSE/BSE exchange-certified real-time feed or official announcement ingestion.
 - No complete NSE/BSE-wide company master in the no-key fallback: the built-in reference search universe is limited.
 - No evidence-backed AI company report generation yet. The UI explicitly says it is unavailable until filing retrieval, citations and a configured LLM service exist.
-- No user authentication, persistent watchlists, paper portfolios, alerts or database migrations.
+- Watchlists and paper holdings are implemented as browser-local storage only; they do not sync, have no login and are not stored in the backend database.
+- No user authentication, server-persistent watchlists/portfolios, alerts or database migrations.
 - No complete industrial-strength three-statement model: current model simplifies working capital, fixed assets, tax, leases, acquisitions and other schedules.
-- No candle chart/technical indicator set fully completed in the interface; current indicators are descriptive only.
+- Current technical page displays RSI, SMA 20/50, MACD histogram, Bollinger bands, volume averages and the observed 60-session close range. A full candlestick/volume chart workspace and additional indicators are still incomplete.
 - No verified peer comps/history of valuation multiples.
 - No deployment URL.
 
