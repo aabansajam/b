@@ -85,8 +85,8 @@ async def provider_status():
             {
                 "name": "Financial Modeling Prep",
                 "configured": bool(os.getenv("FMP_API_KEY")),
-                "status": "credentials_present_adapter_not_implemented" if os.getenv("FMP_API_KEY") else "credentials_required",
-                "adapter_implemented": False,
+                "status": "credentials_present_entitlement_unverified" if os.getenv("FMP_API_KEY") else "credentials_required",
+                "adapter_implemented": True,
                 "api_key_required": True,
                 "use": "Potential structured statements; FMP states Indian-stock access requires its Ultimate plan",
             },
