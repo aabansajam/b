@@ -17,12 +17,12 @@ export default function Sectors() {
       <div className="section-header"><span>// ALL SECTORS</span><span className="text-zinc-600">{sectors.length} TRACKED</span></div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
         {sectors.map((s) => {
-          const positive = (s.avg_change_pct || 0) >= 0;
+          const positive = s.avg_change_pct !== null && s.avg_change_pct !== undefined && s.avg_change_pct >= 0;
           return (
             <Link
               to={`/sectors/${s.id}`}
               key={s.id}
-              className={`p-6 border-r border-b border-border hover:bg-[#101012] ${positive ? "bg-pos-faint" : "bg-neg-faint"}`}
+              className={`p-6 border-r border-b border-border hover:bg-[#101012] ${s.avg_change_pct === null ? "" : positive ? "bg-pos-faint" : "bg-neg-faint"}`}
               data-testid={`sector-row-${s.id}`}
             >
               <div className="flex justify-between items-start">
