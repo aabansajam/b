@@ -20,7 +20,7 @@ export default function TickerTape() {
 
   if (!items.length) return (
     <div className="h-9 border-y border-border bg-[#0A0A0A] flex items-center px-4 text-xs text-zinc-500 mono" data-testid="ticker-tape-loading">
-      <span className="live-dot mr-2" /> Loading market data…
+      Market data is unavailable from the configured provider.
     </div>
   );
 
@@ -32,16 +32,16 @@ export default function TickerTape() {
       data-testid={`ticker-item-${cleanSymbol(item.symbol)}`}
     >
       <span className="mono text-xs text-zinc-300 font-medium">{cleanSymbol(item.symbol)}</span>
-      <span className="mono text-xs text-zinc-100">{fmtNum(item.price)}</span>
-      <span className={`mono text-xs ${colorClass(item.change_pct)}`}>{fmtPct(item.change_pct)}</span>
+      <span className="mono text-xs text-zinc-100">{item.available && item.price !== null ? fmtNum(item.price) : "—"}</span>
+      <span className={`mono text-xs ${colorClass(item.change_pct)}`}>{item.available && item.change_pct !== null ? fmtPct(item.change_pct) : "DATA N/A"}</span>
     </Link>
   );
 
   return (
     <div className="h-9 border-y border-border bg-[#0A0A0A] overflow-hidden relative" data-testid="ticker-tape">
       <div className="absolute left-0 top-0 h-full px-3 z-10 bg-[#0A0A0A] border-r border-border flex items-center gap-2">
-        <span className="live-dot" />
-        <span className="mono text-[10px] text-amber tracking-widest">LIVE</span>
+        <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
+        <span className="mono text-[10px] text-amber tracking-widest">DELAY UNKNOWN</span>
       </div>
       <div className="ticker-track pl-24">
         {items.map(row)}
