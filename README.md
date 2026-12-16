@@ -16,7 +16,7 @@ This repository contains an existing React frontend and FastAPI backend. The cur
 | Official NSE/BSE disclosures | Not integrated |
 | AI equity research | Disabled until source retrieval and citations are implemented |
 | Technical indicators | Initial RSI/SMA trend analysis; requires verified history |
-| Three-statement model | Not implemented |
+| Three-statement model | Initial input-driven annual projection engine; not linked to sourced company statements |
 | DCF | Initial input-driven calculation endpoint and tests added |
 | Comparable valuation | Not implemented |
 | User authentication | Not implemented |
@@ -85,6 +85,14 @@ python -m pytest -q tests
 FMP support is implemented as a server-side adapter for annual and quarterly income statements, balance sheets and cash flow statements. Configure `FMP_API_KEY` in the hosting provider's server-side secret manager; never place it in a frontend `REACT_APP_*` variable. The API status is visible at `GET /api/providers`, and statements are requested through `GET /api/companies/{symbol}/financial-statements?period=annual&limit=5`.
 
 FMP's published documentation describes statement endpoints as worldwide, but the actual availability of each NSE/BSE symbol, history depth, endpoint permissions and redistribution rights have not been verified for this account. The application preserves each reported currency and raw provider value and does not convert to INR crore until scale and coverage are validated.
+
+## Three-statement model endpoint
+
+The input-driven engine is exposed at `POST /api/models/three-statement`. All monetary amounts are INR crore. The request must contain a historical income statement with revenue, a complete balance-sheet opening snapshot, forecast assumptions and a forecast horizon from 1 to 10 years. Growth and margin assumptions may be a single number repeated across the horizon or a list with one value per forecast year.
+
+The engine links revenue, gross profit, EBITDA, D&A, EBIT, interest, tax and net income; projects receivables, inventory, payables, accrued liabilities, PPE, debt and retained earnings; and rolls cash through operating, investing and financing cash flows. It rejects an unbalanced opening balance sheet and checks every projected balance sheet and cash roll-forward.
+
+This is a simplified planning model, not a complete company-specific model. It does not yet calculate deferred taxes, detailed fixed-asset classes, lease schedules, working-capital days, minority-interest changes, cash sweeps or automatic funding for cash deficits. Its outputs are calculated from caller-supplied inputs, not retrieved company data.
 
 ## DCF endpoint
 
