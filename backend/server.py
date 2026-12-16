@@ -143,75 +143,50 @@ async def news(region: Optional[str] = None, limit: int = 60):
     return {"items": items, "count": len(items)}
 
 
-# ---------- POLITICIANS / INVESTORS ----------
+# ---------- UNSOURCED MODULES (DISABLED) ----------
 @api_router.get("/portfolios")
 async def portfolios():
-    out = []
-    for p in PORTFOLIOS:
-        # Calculate live value where possible
-        total_value = 0.0
-        for h in p["holdings"]:
-            sym = h["symbol"]
-            if sym in STOCK_MAP:
-                q = get_quote(sym)
-                total_value += q["price"] * h["shares"]
-        out.append({
-            "id": p["id"], "name": p["name"], "role": p["role"],
-            "type": p["type"], "image": p.get("image"),
-            "net_worth_cr": p["net_worth_cr"],
-            "holdings_count": len(p["holdings"]),
-            "live_holdings_value_cr": round(total_value / 1e7, 2) if total_value else None,
-        })
-    return {"portfolios": out}
+    return {
+        "status": "not_integrated",
+        "portfolios": [],
+        "message": "Verified user-owned paper portfolios are not implemented yet. Previously bundled public-holdings examples are disabled because their data provenance was not verified.",
+    }
 
 
 @api_router.get("/portfolios/{pid}")
 async def portfolio_detail(pid: str):
-    p = next((x for x in PORTFOLIOS if x["id"] == pid), None)
-    if not p:
-        raise HTTPException(404, "Not found")
-    holdings = []
-    total_value = 0
-    for h in p["holdings"]:
-        sym = h["symbol"]
-        q = get_quote(sym) if sym in STOCK_MAP else None
-        meta = STOCK_MAP.get(sym, {})
-        val = (q["price"] * h["shares"]) if q else 0
-        total_value += val
-        holdings.append({
-            **h,
-            "name": meta.get("name", sym),
-            "price": q["price"] if q else None,
-            "change_pct": q["change_pct"] if q else None,
-            "value_cr": round(val / 1e7, 2) if val else None,
-        })
-    return {**p, "holdings": holdings, "total_value_cr": round(total_value / 1e7, 2) if total_value else None}
+    raise HTTPException(404, "No verified portfolio exists for this identifier.")
 
 
-# ---------- MUTUAL FUNDS ----------
 @api_router.get("/mutual-funds")
 async def mutual_funds(category: Optional[str] = None):
-    items = MUTUAL_FUNDS
-    if category:
-        items = [m for m in items if m["category"].lower() == category.lower()]
-    return {"items": items, "categories": sorted(list(set(m["category"] for m in MUTUAL_FUNDS)))}
+    return {
+        "status": "not_integrated",
+        "items": [],
+        "categories": [],
+        "message": "Mutual-fund NAV, AUM and performance data are not connected to a verified provider.",
+    }
 
 
 @api_router.get("/mutual-funds/{fid}")
 async def mutual_fund_detail(fid: str):
-    f = next((m for m in MUTUAL_FUNDS if m["id"] == fid), None)
-    if not f:
-        raise HTTPException(404, "Not found")
-    return f
+    raise HTTPException(404, "No verified mutual-fund record exists for this identifier.")
 
 
-# ---------- AI ALLOCATION ----------
 @api_router.post("/recommend")
 async def recommend(payload: dict):
-    amount = float(payload.get("amount", 100000))
-    risk = payload.get("risk", "medium")
-    horizon = payload.get("horizon", "5y")
-    return await ai_allocation(amount, risk, horizon)
+    raise HTTPException(501, "Portfolio allocation is disabled until verified data and documented risk controls are implemented.")
+
+
+@api_router.post("/models/three-statement")
+async def three_statement_model(payload: dict):
+    try:
+        historical = payload.get("historical")
+        assumptions = payload.get("assumptions")
+        years = payload.get("years", 5)
+        return build_three_statement_model(historical, assumptions, years=years)
+    except (ValueError, ArithmeticError) as exc:
+        raise HTTPException(422, str(exc))
 
 
 fmp_client = FinancialModelingPrepClient()
