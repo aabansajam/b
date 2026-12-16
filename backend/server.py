@@ -24,6 +24,22 @@ app = FastAPI(title="Terminal99 — Indian Markets")
 api_router = APIRouter(prefix="/api")
 
 
+@api_router.get("/health")
+async def health():
+    database_status = "not_configured"
+    if db is not None:
+        try:
+            await db.command("ping")
+            database_status = "connected"
+        except Exception:
+            database_status = "unavailable"
+    return {
+        "application": "ok",
+        "database": database_status,
+        "market_data": "provider_dependent",
+    }
+
+
 @api_router.get("/")
 async def root():
     return {"app": "Terminal99", "status": "ok", "market_data": "provider-dependent"}
