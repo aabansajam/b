@@ -1,0 +1,46 @@
+name: Equity Terminal CI
+
+on:
+  push:
+    branches:
+      - equity-terminal/initial-functional-build
+  pull_request:
+    branches:
+      - main
+      - equity-terminal/initial-functional-build
+
+jobs:
+  backend:
+    name: Backend syntax and financial engine tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile backend modules
+        run: python -m compileall -q backend
+      - name: Run financial engine unit tests
+        run: python -m unittest discover -s backend -p "test_*.py" -v
+
+  frontend:
+    name: Frontend production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install --legacy-peer-deps
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          CI: "false"
+          REACT_APP_BACKEND_URL: ""
+        run: npm run build
