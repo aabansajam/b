@@ -45,7 +45,7 @@ def _request(endpoint: str, params: dict[str, Any]) -> Any:
 
 
 def _exchange_name(item: dict[str, Any]) -> str:
-    return str(item.get("exchange") or item.get("exchangeShortName") or "").upper().strip()
+    return str(item.get("exchangeShortName") or item.get("exchange") or "").upper().strip()
 
 
 
@@ -95,7 +95,10 @@ def resolve_indian_symbol(yahoo_symbol: str) -> dict[str, Any]:
         item for item in payload
         if isinstance(item, dict) and _exchange_name(item) in ({"NSE"} if preferred == "NSE" else {"BSE"} if preferred == "BSE" else {"NSE", "BSE"})
     ]
-    exact = [item for item in candidates if str(item.get("symbol", "")).upper() == cleaned]
+    exact = [
+        item for item in candidates
+        if str(item.get("symbol", "")).upper().removesuffix(".NS").removesuffix(".BO") == cleaned
+    ]
     selected = (exact or candidates)
     if not selected:
         raise FMPProviderError("FMP did not return an NSE or BSE listing for this symbol")
