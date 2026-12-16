@@ -76,6 +76,7 @@ async def provider_status():
             {
                 "name": "Yahoo Finance via yfinance",
                 "configured": True,
+                "adapter_implemented": True,
                 "status": "unofficial adapter; availability and delay vary",
                 "api_key_required": False,
                 "exchange_certified": False,
@@ -84,16 +85,18 @@ async def provider_status():
             {
                 "name": "Financial Modeling Prep",
                 "configured": bool(os.getenv("FMP_API_KEY")),
-                "status": "configured" if os.getenv("FMP_API_KEY") else "credentials_required",
+                "status": "credentials_present_adapter_not_implemented" if os.getenv("FMP_API_KEY") else "credentials_required",
+                "adapter_implemented": False,
                 "api_key_required": True,
-                "use": "Potential structured financial statements; coverage and entitlements must be tested",
+                "use": "Potential structured statements; FMP states Indian-stock access requires its Ultimate plan",
             },
             {
                 "name": "Alpha Vantage",
                 "configured": bool(os.getenv("ALPHA_VANTAGE_API_KEY")),
-                "status": "configured" if os.getenv("ALPHA_VANTAGE_API_KEY") else "credentials_required",
+                "status": "credentials_present_adapter_not_implemented" if os.getenv("ALPHA_VANTAGE_API_KEY") else "credentials_required",
+                "adapter_implemented": False,
                 "api_key_required": True,
-                "use": "Potential market data; Indian equities coverage and limits must be verified",
+                "use": "Potential market data; only documented BSE examples have been verified so far",
             },
             {
                 "name": "NSE/BSE official disclosures",
