@@ -33,7 +33,7 @@ export default function Dashboard() {
       <section className="border-b border-border" data-testid="indices-section">
         <div className="section-header">
           <span>// INDICES</span>
-          <span className="text-zinc-600">REFRESH 30s</span>
+          <span className="text-zinc-600">PROVIDER UPDATE · LATENCY UNKNOWN</span>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-5">
           {indices.map((ix) => (
@@ -41,8 +41,10 @@ export default function Dashboard() {
               <div className="mono text-[10px] uppercase tracking-widest text-zinc-500">{ix.name}</div>
               <div className="mono text-2xl mt-2 text-zinc-100 tracking-tight">{fmtNum(ix.price)}</div>
               <div className={`mono text-xs mt-1 ${colorClass(ix.change_pct)} flex items-center gap-1`}>
-                {ix.change_pct >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                {fmtNum(ix.change)} ({fmtPct(ix.change_pct)})
+                {ix.change_pct === null || ix.change_pct === undefined ? "N/A" : <>
+                  {ix.change_pct >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                  {fmtNum(ix.change)} ({fmtPct(ix.change_pct)})
+                </>}
               </div>
             </div>
           ))}
@@ -122,25 +124,15 @@ export default function Dashboard() {
         </section>
       </div>
 
-      {/* AI Advisor teaser */}
-      <section className="border-b border-border" data-testid="ai-teaser">
-        <div className="section-header"><span>// AI INSIGHT</span></div>
-        <div className="p-8 flex items-center justify-between gap-6">
-          <div>
-            <div className="mono text-[10px] text-amber tracking-widest">CLAUDE SONNET 4.6 · ALLOCATION ENGINE</div>
-            <div className="text-2xl mt-2 text-zinc-100">Tell me how much to invest. I'll size your positions.</div>
-            <div className="text-sm text-zinc-400 mt-2">Risk-adjusted allocation across large/mid/small-cap with live NIFTY context.</div>
-          </div>
-          <Link
-            to="/recommend"
-            className="px-6 py-3 bg-amber text-black mono text-xs tracking-widest hover:bg-zinc-100"
-            style={{ background: "#FF9800" }}
-            data-testid="ai-teaser-cta"
-          >
-            BUILD MY PORTFOLIO →
-          </Link>
+      <section className="border-b border-border" data-testid="research-status">
+        <div className="section-header"><span>// RESEARCH STATUS</span></div>
+        <div className="p-6">
+          <div className="text-lg text-zinc-100">Evidence-backed AI research is not enabled yet.</div>
+          <p className="text-sm text-zinc-500 mt-2">The research module will only generate company conclusions after it can retrieve filing evidence and preserve source citations. Technical indicators are descriptive, not buy/sell signals.</p>
+          <Link to="/valuation" className="inline-block mt-4 px-4 py-2 border border-border text-amber mono text-xs">OPEN MODELLING WORKSPACE →</Link>
         </div>
       </section>
+
     </div>
   );
 }
