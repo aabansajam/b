@@ -1,6 +1,4 @@
-"""Static curated data for sectors, stocks, politicians, and mutual funds.
-Realistic Indian market reference data. Live prices fetched from yfinance.
-"""
+"""Static reference universe and sector taxonomy only. Financial facts and market prices must be sourced dynamically."""
 
 SECTORS = [
     {"id": "banking", "name": "Banking & Finance", "icon": "Landmark",
@@ -29,59 +27,58 @@ SECTORS = [
      "color": "#34D399"},
 ]
 
-# (symbol, name, sector_id, market_cap_cr, pe, sector_index_weight)
+# Static lookup universe only: (provider symbol, company display name, sector id)
 STOCKS = [
     # Banking
-    ("HDFCBANK.NS", "HDFC Bank", "banking", 1280000, 19.2),
-    ("ICICIBANK.NS", "ICICI Bank", "banking", 880000, 18.4),
-    ("SBIN.NS", "State Bank of India", "banking", 730000, 9.1),
-    ("KOTAKBANK.NS", "Kotak Mahindra Bank", "banking", 360000, 21.5),
-    ("AXISBANK.NS", "Axis Bank", "banking", 360000, 14.7),
-    ("BAJFINANCE.NS", "Bajaj Finance", "banking", 460000, 28.6),
+    ("HDFCBANK.NS", "HDFC Bank", "banking"),
+    ("ICICIBANK.NS", "ICICI Bank", "banking"),
+    ("SBIN.NS", "State Bank of India", "banking"),
+    ("KOTAKBANK.NS", "Kotak Mahindra Bank", "banking"),
+    ("AXISBANK.NS", "Axis Bank", "banking"),
+    ("BAJFINANCE.NS", "Bajaj Finance", "banking"),
     # IT
-    ("TCS.NS", "Tata Consultancy Services", "it", 1410000, 27.3),
-    ("INFY.NS", "Infosys", "it", 760000, 24.1),
-    ("WIPRO.NS", "Wipro", "it", 280000, 22.0),
-    ("HCLTECH.NS", "HCL Technologies", "it", 410000, 24.8),
-    ("TECHM.NS", "Tech Mahindra", "it", 145000, 31.2),
-    ("LTIM.NS", "LTIMindtree", "it", 165000, 32.7),
+    ("TCS.NS", "Tata Consultancy Services", "it"),
+    ("INFY.NS", "Infosys", "it"),
+    ("WIPRO.NS", "Wipro", "it"),
+    ("HCLTECH.NS", "HCL Technologies", "it"),
+    ("TECHM.NS", "Tech Mahindra", "it"),
+    ("LTIM.NS", "LTIMindtree", "it"),
     # Energy
-    ("RELIANCE.NS", "Reliance Industries", "energy", 1990000, 24.7),
-    ("ONGC.NS", "Oil & Natural Gas Corp", "energy", 330000, 7.8),
-    ("IOC.NS", "Indian Oil Corp", "energy", 230000, 6.2),
-    ("BPCL.NS", "Bharat Petroleum", "energy", 145000, 7.4),
-    ("ADANIGREEN.NS", "Adani Green Energy", "energy", 250000, 89.3),
+    ("RELIANCE.NS", "Reliance Industries", "energy"),
+    ("ONGC.NS", "Oil & Natural Gas Corp", "energy"),
+    ("IOC.NS", "Indian Oil Corp", "energy"),
+    ("BPCL.NS", "Bharat Petroleum", "energy"),
+    ("ADANIGREEN.NS", "Adani Green Energy", "energy"),
     # Auto
-    ("TATAMOTORS.NS", "Tata Motors", "auto", 320000, 12.4),
-    ("MARUTI.NS", "Maruti Suzuki", "auto", 360000, 26.8),
-    ("M&M.NS", "Mahindra & Mahindra", "auto", 360000, 22.1),
-    ("BAJAJ-AUTO.NS", "Bajaj Auto", "auto", 270000, 30.5),
-    ("EICHERMOT.NS", "Eicher Motors", "auto", 130000, 33.1),
+    ("TATAMOTORS.NS", "Tata Motors", "auto"),
+    ("MARUTI.NS", "Maruti Suzuki", "auto"),
+    ("M&M.NS", "Mahindra & Mahindra", "auto"),
+    ("BAJAJ-AUTO.NS", "Bajaj Auto", "auto"),
+    ("EICHERMOT.NS", "Eicher Motors", "auto"),
     # Pharma
-    ("SUNPHARMA.NS", "Sun Pharma", "pharma", 410000, 35.2),
-    ("DRREDDY.NS", "Dr Reddy's Labs", "pharma", 105000, 19.4),
-    ("CIPLA.NS", "Cipla", "pharma", 130000, 27.9),
-    ("DIVISLAB.NS", "Divi's Labs", "pharma", 155000, 60.2),
+    ("SUNPHARMA.NS", "Sun Pharma", "pharma"),
+    ("DRREDDY.NS", "Dr Reddy's Labs", "pharma"),
+    ("CIPLA.NS", "Cipla", "pharma"),
+    ("DIVISLAB.NS", "Divi's Labs", "pharma"),
     # FMCG
-    ("HINDUNILVR.NS", "Hindustan Unilever", "fmcg", 600000, 53.4),
-    ("ITC.NS", "ITC Ltd", "fmcg", 580000, 27.8),
-    ("NESTLEIND.NS", "Nestle India", "fmcg", 230000, 78.1),
-    ("BRITANNIA.NS", "Britannia Industries", "fmcg", 130000, 56.7),
+    ("HINDUNILVR.NS", "Hindustan Unilever", "fmcg"),
+    ("ITC.NS", "ITC Ltd", "fmcg"),
+    ("NESTLEIND.NS", "Nestle India", "fmcg"),
+    ("BRITANNIA.NS", "Britannia Industries", "fmcg"),
     # Metals
-    ("TATASTEEL.NS", "Tata Steel", "metals", 180000, 14.6),
-    ("JSWSTEEL.NS", "JSW Steel", "metals", 210000, 16.9),
-    ("HINDALCO.NS", "Hindalco Industries", "metals", 145000, 11.2),
-    ("COALINDIA.NS", "Coal India", "metals", 280000, 7.5),
+    ("TATASTEEL.NS", "Tata Steel", "metals"),
+    ("JSWSTEEL.NS", "JSW Steel", "metals"),
+    ("HINDALCO.NS", "Hindalco Industries", "metals"),
+    ("COALINDIA.NS", "Coal India", "metals"),
     # Infra
-    ("LT.NS", "Larsen & Toubro", "infra", 470000, 33.2),
-    ("ULTRACEMCO.NS", "UltraTech Cement", "infra", 295000, 39.6),
-    ("ADANIPORTS.NS", "Adani Ports & SEZ", "infra", 280000, 35.1),
-    ("DLF.NS", "DLF Ltd", "infra", 180000, 65.4),
-    ("NTPC.NS", "NTPC Ltd", "infra", 330000, 17.2),
+    ("LT.NS", "Larsen & Toubro", "infra"),
+    ("ULTRACEMCO.NS", "UltraTech Cement", "infra"),
+    ("ADANIPORTS.NS", "Adani Ports & SEZ", "infra"),
+    ("DLF.NS", "DLF Ltd", "infra"),
+    ("NTPC.NS", "NTPC Ltd", "infra"),
 ]
 
-STOCK_MAP = {s[0]: {"symbol": s[0], "name": s[1], "sector_id": s[2],
-                    "market_cap_cr": s[3], "pe": s[4]} for s in STOCKS}
+STOCK_MAP = {s[0]: {"symbol": s[0], "name": s[1], "sector_id": s[2]} for s in STOCKS}
 
 INDICES = [
     ("^NSEI", "NIFTY 50"),
