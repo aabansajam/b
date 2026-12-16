@@ -44,3 +44,12 @@ The calculation endpoint is intentionally input-driven. It does not fetch histor
 - Add provider-neutral interfaces and provider-specific adapters.
 - Add authenticated user ownership and audit logging.
 - Select a relational database and hosting arrangement only after confirming account access and cost.
+
+
+## Three-statement projection engine
+
+The first version is implemented in `backend/modelling.py`. It accepts caller-supplied historical revenue and a complete opening balance sheet (INR crore), plus growth, margins, D&A, capex, working-capital ratios, tax, interest, debt issuance/repayment and dividend payout assumptions.
+
+The model returns an annual income statement, cash flow statement and balance sheet for each forecast year. Opening balance sheet validation and per-year balance sheet/cash roll-forward checks are mandatory. A negative closing cash balance is flagged as a funding shortfall rather than being concealed by an automatically invented debt facility.
+
+This is a transparent educational / planning engine. It is not yet a fully general three-statement model. Deferred tax, leases, fixed-asset roll-forward by asset class, detailed interest/debt tranches, minority interest and automatic cash sweep/funding are not included.
