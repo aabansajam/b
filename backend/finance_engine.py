@@ -94,6 +94,9 @@ def project_three_statement_model(
     """
     fields = ("cash", "net_working_capital", "net_ppe", "other_assets", "debt",
               "other_liabilities", "share_capital", "retained_earnings")
+    missing_opening = [key for key in fields if key not in opening_balance_sheet]
+    if missing_opening:
+        raise FinancialInputError("Missing opening balance-sheet fields: " + ", ".join(missing_opening))
     opening = {k: _n(f"opening_balance_sheet.{k}", opening_balance_sheet[k]) for k in fields}
     for key in ("cash", "net_ppe", "other_assets", "debt", "other_liabilities", "share_capital"):
         if opening[key] < 0:
