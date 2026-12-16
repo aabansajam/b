@@ -80,6 +80,12 @@ cd backend
 python -m pytest -q tests
 ```
 
+## Financial data provider configuration
+
+FMP support is implemented as a server-side adapter for annual and quarterly income statements, balance sheets and cash flow statements. Configure `FMP_API_KEY` in the hosting provider's server-side secret manager; never place it in a frontend `REACT_APP_*` variable. The API status is visible at `GET /api/providers`, and statements are requested through `GET /api/companies/{symbol}/financial-statements?period=annual&limit=5`.
+
+FMP's published documentation describes statement endpoints as worldwide, but the actual availability of each NSE/BSE symbol, history depth, endpoint permissions and redistribution rights have not been verified for this account. The application preserves each reported currency and raw provider value and does not convert to INR crore until scale and coverage are validated.
+
 ## DCF endpoint
 
 The input amounts and cash flows must all be in INR crore. Shares outstanding must be in crore shares. The result is INR per share.
