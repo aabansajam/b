@@ -105,13 +105,18 @@ export default function StockDetail() {
         <div className="section-header"><span>// TECHNICAL OBSERVATIONS</span></div>
         <div className="p-5">
           <div className="text-xs text-zinc-500">No investment recommendation is generated from these indicators.</div>
-          <div className="grid grid-cols-3 gap-3 mt-5 mono">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-5 mono">
             <div><div className="text-[10px] text-zinc-500">RSI 14</div><div className="text-sm text-zinc-100">{fmtNum(technical.rsi, 2)}</div></div>
             <div><div className="text-[10px] text-zinc-500">SMA 20</div><div className="text-sm text-zinc-100">{fmtNum(technical.sma20)}</div></div>
             <div><div className="text-[10px] text-zinc-500">SMA 50</div><div className="text-sm text-zinc-100">{fmtNum(technical.sma50)}</div></div>
+            <div><div className="text-[10px] text-zinc-500">MACD HISTOGRAM</div><div className="text-sm text-zinc-100">{fmtNum(technical.macd?.histogram, 4)}</div></div>
+            <div><div className="text-[10px] text-zinc-500">BOLLINGER (20, 2)</div><div className="text-sm text-zinc-100">{fmtNum(technical.bollinger?.lower)} – {fmtNum(technical.bollinger?.upper)}</div></div>
+            <div><div className="text-[10px] text-zinc-500">VOLUME / AVG 20</div><div className="text-sm text-zinc-100">{fmtNum(technical.volume?.latest, 0)} / {fmtNum(technical.volume?.average20, 0)}</div></div>
+            <div><div className="text-[10px] text-zinc-500">60-SESSION LOW CLOSE</div><div className="text-sm text-zinc-100">{fmtNum(technical.support_resistance_60d?.support_observation)}</div></div>
+            <div><div className="text-[10px] text-zinc-500">60-SESSION HIGH CLOSE</div><div className="text-sm text-zinc-100">{fmtNum(technical.support_resistance_60d?.resistance_observation)}</div></div>
           </div>
           <div className="mt-5 text-sm text-zinc-200">{technical.trend_observation || "Technical indicators unavailable."}</div>
-          <div className="mt-4 text-[10px] text-zinc-600">Source: {technical.source || "Unavailable"}</div>
+          <div className="mt-4 text-[10px] text-zinc-600">Source: {technical.source || "Unavailable"} · Observation: {technical.last_observation_date || "date unavailable"}</div>
           <div className="mt-5 border-t border-border pt-4">
             <div className="mono text-[10px] text-amber tracking-widest uppercase">AI research</div>
             <p className="text-xs text-zinc-400 mt-2">{analysis?.ai_commentary || "Research commentary is not enabled until evidence and citations are available."}</p>
