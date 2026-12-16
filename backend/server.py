@@ -14,10 +14,12 @@ from data import SECTORS, STOCKS, STOCK_MAP, INDICES, PORTFOLIOS, MUTUAL_FUNDS
 from market import get_quote, get_quotes, get_history
 from news import fetch_news, fetch_news_for_query
 from analysis import technical_signal, ai_commentary, ai_allocation
+from valuation import calculate_dcf
 
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+mongo_url = os.environ.get("MONGO_URL")
+db_name = os.environ.get("DB_NAME")
+client = AsyncIOMotorClient(mongo_url) if mongo_url else None
+db = client[db_name] if client and db_name else None
 
 app = FastAPI(title="Terminal99 — Indian Markets")
 api_router = APIRouter(prefix="/api")
@@ -25,7 +27,7 @@ api_router = APIRouter(prefix="/api")
 
 @api_router.get("/")
 async def root():
-    return {"app": "Terminal99", "status": "live"}
+    return {"app": "Terminal99", "status": "operational", "database": "configured" if db is not None else "not_configured", "market_data_delay_status": "unknown"}
 
 
 # ---------- INDICES ----------
@@ -52,8 +54,9 @@ async def sectors():
     for sec in SECTORS:
         sec_stocks = [s for s in STOCKS if s[2] == sec["id"]]
         quotes = get_quotes([s[0] for s in sec_stocks[:5]])
-        avg_change = sum(q["change_pct"] for q in quotes) / len(quotes) if quotes else 0
-        total_mcap = sum(s[3] for s in sec_stocks)
+        changes = [q["change_pct"] for q in quotes if q.get("available") and q.get("change_pct") is not None]
+        avg_change = round(sum(changes) / len(changes), 2) if changes else None
+        total_mcap = None
         out.append({
             **sec,
             "stock_count": len(sec_stocks),
@@ -80,8 +83,9 @@ async def sector_detail(sector_id: str):
             "price": q.get("price"), "change": q.get("change"), "change_pct": q.get("change_pct"),
             "volume": q.get("volume"),
         })
-    avg_change = sum(s["change_pct"] or 0 for s in stocks_out) / len(stocks_out) if stocks_out else 0
-    return {"sector": sec, "stocks": stocks_out, "avg_change_pct": round(avg_change, 2)}
+    changes = [s["change_pct"] for s in stocks_out if s["change_pct"] is not None]
+    avg_change = round(sum(changes) / len(changes), 2) if changes else None
+    return {"sector": sec, "stocks": stocks_out, "avg_change_pct": avg_change}
 
 
 # ---------- STOCKS ----------
@@ -208,6 +212,33 @@ async def recommend(payload: dict):
     return await ai_allocation(amount, risk, horizon)
 
 
+@api_router.get("/health")
+async def health():
+    database_status = "not_configured" if db is None else "connected"
+    if db is not None:
+        try:
+            await db.command("ping")
+        except Exception:
+            database_status = "unavailable"
+    return {
+        "app": "Terminal99",
+        "status": "ok" if database_status == "connected" else "degraded",
+        "database": database_status,
+        "market_data_provider": "Yahoo Finance via yfinance (unofficial)",
+        "market_data_delay_status": "unknown",
+    }
+
+
+@api_router.post("/valuation/dcf")
+async def dcf_valuation(payload: dict):
+    try:
+        return calculate_dcf(**payload)
+    except TypeError as exc:
+        raise HTTPException(422, f"Invalid DCF input fields: {exc}")
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -225,4 +256,5 @@ logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    client.close()
+    if client is not None:
+        client.close()
