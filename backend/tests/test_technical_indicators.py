@@ -9,7 +9,7 @@ def test_ema_series_uses_sma_seed_and_recurses():
     assert result[:2] == [None, None]
     assert result[2] == 2
     alpha = 2 / 4
-    assert math.isclose(result[3], 3 * alpha + 2 * (1 - alpha))
+    assert math.isclose(result[3], 4 * alpha + 2 * (1 - alpha))
 
 
 def test_bollinger_bands_use_population_standard_deviation():
