@@ -48,6 +48,41 @@ def _exchange_name(item: dict[str, Any]) -> str:
     return str(item.get("exchange") or item.get("exchangeShortName") or "").upper().strip()
 
 
+
+def search_indian_symbols(query: str, limit: int = 15) -> list[dict[str, Any]]:
+    """Search FMP's symbol catalogue and retain NSE/BSE listings only."""
+    payload = _request("search-symbol", {"query": query, "limit": min(max(limit * 5, 10), 100)})
+    if not isinstance(payload, list):
+        raise FMPProviderError("FMP symbol search returned an unexpected response")
+    results = []
+    seen = set()
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        exchange = _exchange_name(item)
+        if exchange not in {"NSE", "BSE"}:
+            continue
+        raw_symbol = str(item.get("symbol") or "").upper()
+        if not raw_symbol:
+            continue
+        suffix = ".NS" if exchange == "NSE" else ".BO"
+        app_symbol = raw_symbol if raw_symbol.endswith((".NS", ".BO")) else raw_symbol + suffix
+        key = (app_symbol, exchange)
+        if key in seen:
+            continue
+        seen.add(key)
+        results.append({
+            "symbol": app_symbol,
+            "provider_symbol": raw_symbol,
+            "name": item.get("name") or item.get("companyName") or raw_symbol,
+            "exchange": exchange,
+            "currency": item.get("currency"),
+            "sector_id": None,
+        })
+        if len(results) >= limit:
+            break
+    return results
+
 def resolve_indian_symbol(yahoo_symbol: str) -> dict[str, Any]:
     cleaned = yahoo_symbol.upper().removesuffix(".NS").removesuffix(".BO")
     payload = _request("search-symbol", {"query": cleaned, "limit": 50})
