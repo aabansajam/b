@@ -91,7 +91,7 @@ export default function Dashboard() {
         {/* News feed */}
         <section className="border-b border-border" data-testid="news-feed-section">
           <div className="section-header">
-            <span className="flex items-center gap-2"><Newspaper className="w-3 h-3" /> // LIVE NEWS · INDIA</span>
+            <span className="flex items-center gap-2"><Newspaper className="w-3 h-3" /> // MARKET NEWS · INDIA</span>
             <Link to="/news" className="text-amber hover:underline">ALL →</Link>
           </div>
           <div className="max-h-[600px] overflow-auto">
@@ -106,7 +106,7 @@ export default function Dashboard() {
               >
                 <div className="flex items-start gap-3">
                   <div className="mono text-[10px] text-zinc-600 min-w-[60px] pt-0.5">
-                    {new Date(n.published).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                    {n.published ? new Date(n.published).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "DATE UNKNOWN"}
                   </div>
                   <div className="flex-1">
                     <div className="text-sm text-zinc-100 leading-snug">{n.title}</div>
@@ -127,9 +127,9 @@ export default function Dashboard() {
         <div className="section-header"><span>// AI INSIGHT</span></div>
         <div className="p-8 flex items-center justify-between gap-6">
           <div>
-            <div className="mono text-[10px] text-amber tracking-widest">CLAUDE SONNET 4.6 · ALLOCATION ENGINE</div>
-            <div className="text-2xl mt-2 text-zinc-100">Tell me how much to invest. I'll size your positions.</div>
-            <div className="text-sm text-zinc-400 mt-2">Risk-adjusted allocation across large/mid/small-cap with live NIFTY context.</div>
+            <div className="mono text-[10px] text-amber tracking-widest">AI RESEARCH · NOT CONFIGURED</div>
+            <div className="text-2xl mt-2 text-zinc-100">Evidence-backed company research is being built.</div>
+            <div className="text-sm text-zinc-400 mt-2">Research reports will be enabled after verified financial statements, official filings and source citations are connected.</div>
           </div>
           <Link
             to="/recommend"
@@ -137,7 +137,7 @@ export default function Dashboard() {
             style={{ background: "#FF9800" }}
             data-testid="ai-teaser-cta"
           >
-            BUILD MY PORTFOLIO →
+            RESEARCH MODULE STATUS →
           </Link>
         </div>
       </section>
