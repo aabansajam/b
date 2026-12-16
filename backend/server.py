@@ -10,10 +10,11 @@ from typing import Optional
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-from data import SECTORS, STOCKS, STOCK_MAP, INDICES, PORTFOLIOS, MUTUAL_FUNDS
+from data import SECTORS, STOCKS, STOCK_MAP, INDICES
 from market import get_quote, get_quotes, get_history
 from news import fetch_news, fetch_news_for_query
-from analysis import technical_signal, ai_commentary, ai_allocation
+from analysis import technical_signal, ai_commentary
+from finance_routes import router as finance_router
 
 mongo_url = os.environ.get("MONGO_URL")
 client = AsyncIOMotorClient(mongo_url) if mongo_url else None
@@ -25,7 +26,7 @@ api_router = APIRouter(prefix="/api")
 
 @api_router.get("/")
 async def root():
-    return {"app": "Terminal99", "status": "live"}
+    return {"app": "Terminal99", "status": "ok", "market_data": "provider-dependent"}
 
 
 # ---------- INDICES ----------
@@ -139,78 +140,38 @@ async def news(region: Optional[str] = None, limit: int = 60):
     return {"items": items, "count": len(items)}
 
 
-# ---------- POLITICIANS / INVESTORS ----------
+# ---------- USER PAPER PORTFOLIOS (DATABASE NOT CONFIGURED) ----------
 @api_router.get("/portfolios")
 async def portfolios():
-    out = []
-    for p in PORTFOLIOS:
-        # Calculate live value where possible
-        total_value = 0.0
-        for h in p["holdings"]:
-            sym = h["symbol"]
-            if sym in STOCK_MAP:
-                q = get_quote(sym)
-                total_value += q["price"] * h["shares"]
-        out.append({
-            "id": p["id"], "name": p["name"], "role": p["role"],
-            "type": p["type"], "image": p.get("image"),
-            "net_worth_cr": p["net_worth_cr"],
-            "holdings_count": len(p["holdings"]),
-            "live_holdings_value_cr": round(total_value / 1e7, 2) if total_value else None,
-        })
-    return {"portfolios": out}
+    return {"portfolios": [], "status": "not_configured",
+            "message": "User paper portfolios require database-backed authentication and storage."}
 
 
 @api_router.get("/portfolios/{pid}")
 async def portfolio_detail(pid: str):
-    p = next((x for x in PORTFOLIOS if x["id"] == pid), None)
-    if not p:
-        raise HTTPException(404, "Not found")
-    holdings = []
-    total_value = 0
-    for h in p["holdings"]:
-        sym = h["symbol"]
-        q = get_quote(sym) if sym in STOCK_MAP else None
-        meta = STOCK_MAP.get(sym, {})
-        val = (q["price"] * h["shares"]) if q else 0
-        total_value += val
-        holdings.append({
-            **h,
-            "name": meta.get("name", sym),
-            "price": q["price"] if q else None,
-            "change_pct": q["change_pct"] if q else None,
-            "value_cr": round(val / 1e7, 2) if val else None,
-        })
-    return {**p, "holdings": holdings, "total_value_cr": round(total_value / 1e7, 2) if total_value else None}
+    raise HTTPException(503, "Paper portfolio storage is not configured yet")
 
 
-# ---------- MUTUAL FUNDS ----------
+# ---------- MUTUAL FUND DATA (NOT INTEGRATED) ----------
 @api_router.get("/mutual-funds")
 async def mutual_funds(category: Optional[str] = None):
-    items = MUTUAL_FUNDS
-    if category:
-        items = [m for m in items if m["category"].lower() == category.lower()]
-    return {"items": items, "categories": sorted(list(set(m["category"] for m in MUTUAL_FUNDS)))}
+    return {"items": [], "categories": [], "status": "not_integrated",
+            "message": "No verified mutual-fund data provider is configured."}
 
 
 @api_router.get("/mutual-funds/{fid}")
 async def mutual_fund_detail(fid: str):
-    f = next((m for m in MUTUAL_FUNDS if m["id"] == fid), None)
-    if not f:
-        raise HTTPException(404, "Not found")
-    return f
+    raise HTTPException(503, "Mutual-fund data is not integrated")
 
 
-# ---------- AI ALLOCATION ----------
+# ---------- PERSONALIZED ALLOCATION DISABLED ----------
 @api_router.post("/recommend")
 async def recommend(payload: dict):
-    amount = float(payload.get("amount", 100000))
-    risk = payload.get("risk", "medium")
-    horizon = payload.get("horizon", "5y")
-    return await ai_allocation(amount, risk, horizon)
+    raise HTTPException(410, "Personalized investment allocations are not provided. Use the modelling and research tools to inspect assumptions and evidence.")
 
 
 app.include_router(api_router)
+app.include_router(finance_router, prefix="/api")
 
 app.add_middleware(
     CORSMiddleware,
