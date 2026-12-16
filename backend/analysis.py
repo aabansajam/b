@@ -1,4 +1,5 @@
 """Technical indicators and evidence-gated AI research helpers."""
+import math
 from typing import List
 
 from market import get_history
@@ -31,19 +32,94 @@ def _sma(closes: List[float], period: int):
     return sum(closes[-period:]) / period
 
 
+def _ema_series(values: List[float], period: int):
+    """EMA seeded with the first period's simple average."""
+    if len(values) < period:
+        return []
+    alpha = 2 / (period + 1)
+    current = sum(values[:period]) / period
+    result = [None] * (period - 1) + [current]
+    for value in values[period:]:
+        current = value * alpha + current * (1 - alpha)
+        result.append(current)
+    return result
+
+
+def _macd(closes: List[float]):
+    fast = _ema_series(closes, 12)
+    slow = _ema_series(closes, 26)
+    if not fast or not slow:
+        return {"line": None, "signal": None, "histogram": None}
+
+    macd_values = []
+    for index in range(len(closes)):
+        if fast[index] is None or slow[index] is None:
+            macd_values.append(None)
+        else:
+            macd_values.append(fast[index] - slow[index])
+
+    valid_values = [value for value in macd_values if value is not None]
+    signal_values = _ema_series(valid_values, 9)
+    if not signal_values:
+        return {"line": macd_values[-1], "signal": None, "histogram": None}
+
+    line = macd_values[-1]
+    signal = signal_values[-1]
+    return {
+        "line": line,
+        "signal": signal,
+        "histogram": line - signal if signal is not None else None,
+    }
+
+
+def _bollinger(closes: List[float], period: int = 20, deviations: float = 2.0):
+    if len(closes) < period:
+        return {"middle": None, "upper": None, "lower": None}
+    values = closes[-period:]
+    middle = sum(values) / period
+    variance = sum((value - middle) ** 2 for value in values) / period
+    standard_deviation = math.sqrt(variance)
+    return {
+        "middle": middle,
+        "upper": middle + deviations * standard_deviation,
+        "lower": middle - deviations * standard_deviation,
+    }
+
+
 def technical_signal(symbol: str) -> dict:
     """Describe technical trend conditions without inventing a verdict."""
     history = get_history(symbol, period="1y", interval="1d")
     closes = [row["close"] for row in history if row.get("close") is not None]
+    volumes = [
+        row.get("volume") for row in history
+        if row.get("close") is not None and row.get("volume") is not None
+    ]
+
+    rsi = _rsi(closes)
+    sma20 = _sma(closes, 20)
+    sma50 = _sma(closes, 50)
+    macd = _macd(closes)
+    bollinger = _bollinger(closes, 20)
+    volume_average_20 = _sma(volumes, 20) if len(volumes) >= 20 else None
+    current_volume = volumes[-1] if volumes else None
+    volume_vs_average_pct = (
+        ((current_volume / volume_average_20) - 1) * 100
+        if current_volume is not None and volume_average_20 not in (None, 0)
+        else None
+    )
 
     if len(closes) < 50:
         return {
             "status": "insufficient_data",
             "verdict": "INSUFFICIENT DATA",
             "score": None,
-            "rsi": _rsi(closes),
-            "sma20": _sma(closes, 20),
-            "sma50": _sma(closes, 50),
+            "rsi": rsi,
+            "sma20": sma20,
+            "sma50": sma50,
+            "macd": macd,
+            "bollinger_bands": bollinger,
+            "volume_average_20": volume_average_20,
+            "volume_vs_average_pct": volume_vs_average_pct,
             "price": closes[-1] if closes else None,
             "reasons": [
                 "At least 50 verified daily closing prices are required.",
@@ -52,9 +128,6 @@ def technical_signal(symbol: str) -> dict:
             "source": history[-1].get("source") if history else None,
         }
 
-    rsi = _rsi(closes)
-    sma20 = _sma(closes, 20)
-    sma50 = _sma(closes, 50)
     price = closes[-1]
     score = 50
     reasons = []
@@ -83,6 +156,13 @@ def technical_signal(symbol: str) -> dict:
         score -= 10
         reasons.append("Latest close is below the 20-day SMA.")
 
+    if macd["line"] is not None and macd["signal"] is not None:
+        reasons.append(
+            "MACD line is above signal line."
+            if macd["line"] > macd["signal"]
+            else "MACD line is below signal line."
+        )
+
     score = max(0, min(100, score))
     if score >= 65:
         verdict = "BULLISH TREND"
@@ -98,6 +178,16 @@ def technical_signal(symbol: str) -> dict:
         "rsi": round(rsi, 2) if rsi is not None else None,
         "sma20": round(sma20, 4),
         "sma50": round(sma50, 4),
+        "macd": {
+            key: round(value, 6) if value is not None else None
+            for key, value in macd.items()
+        },
+        "bollinger_bands": {
+            key: round(value, 4) if value is not None else None
+            for key, value in bollinger.items()
+        },
+        "volume_average_20": round(volume_average_20, 2) if volume_average_20 is not None else None,
+        "volume_vs_average_pct": round(volume_vs_average_pct, 2) if volume_vs_average_pct is not None else None,
         "price": round(price, 4),
         "reasons": reasons,
         "source": history[-1].get("source"),
