@@ -1,0 +1,137 @@
+import os
+
+# Keep this test deterministic and prevent accidental use of deployment credentials.
+os.environ.pop("MONGO_URL", None)
+os.environ.pop("DB_NAME", None)
+os.environ.pop("FMP_API_KEY", None)
+
+from fastapi.testclient import TestClient
+
+from server import app
+
+client = TestClient(app)
+
+
+def test_health_reports_degraded_without_database_instead_of_claiming_ready():
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "degraded"
+    assert body["database"] == "not_configured"
+    assert body["market_data_delay_status"] == "unknown"
+
+
+def test_provider_status_does_not_claim_fmp_is_connected():
+    response = client.get("/api/providers")
+    assert response.status_code == 200
+    body = response.json()
+    fmp = next(provider for provider in body["providers"] if provider["id"] == "fmp")
+    assert fmp["configured"] is False
+    assert fmp["indian_symbol_coverage"] == "not_verified"
+
+
+def test_portfolios_route_does_not_serve_unverified_public_holdings():
+    response = client.get("/api/portfolios")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "not_integrated"
+    assert body["portfolios"] == []
+
+
+def test_mutual_fund_route_does_not_serve_static_performance_data():
+    response = client.get("/api/mutual-funds")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "not_integrated"
+    assert body["items"] == []
+
+
+def test_recommendation_route_is_disabled_until_risk_controls_exist():
+    response = client.post("/api/recommend", json={"amount": 100000, "risk": "high"})
+    assert response.status_code == 501
+
+
+def test_dcf_endpoint_validates_and_returns_explicit_input_based_result():
+    response = client.post(
+        "/api/valuation/dcf",
+        json={
+            "free_cash_flows": [100, 110],
+            "wacc": 0.10,
+            "terminal_growth_rate": 0.02,
+            "cash_and_equivalents": 50,
+            "total_debt": 20,
+            "minority_interest": 0,
+            "shares_outstanding": 10,
+            "market_price": 120,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "calculated_from_user_inputs"
+    assert response.json()["currency"] == "INR"
+
+
+def test_dcf_endpoint_rejects_invalid_growth_assumption():
+    response = client.post(
+        "/api/valuation/dcf",
+        json={
+            "free_cash_flows": [100],
+            "wacc": 0.08,
+            "terminal_growth_rate": 0.08,
+            "cash_and_equivalents": 0,
+            "total_debt": 0,
+            "minority_interest": 0,
+            "shares_outstanding": 10,
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_three_statement_endpoint_returns_balanced_projection():
+    response = client.post(
+        "/api/models/three-statement",
+        json={
+            "years": 1,
+            "historical": {
+                "income_statement": {"revenue": 500},
+                "balance_sheet": {
+                    "cash": 100,
+                    "accounts_receivable": 100,
+                    "inventory": 50,
+                    "other_current_assets": 10,
+                    "ppe_net": 200,
+                    "other_non_current_assets": 40,
+                    "accounts_payable": 70,
+                    "accrued_liabilities": 20,
+                    "short_term_debt": 30,
+                    "long_term_debt": 80,
+                    "other_liabilities": 20,
+                    "share_capital": 100,
+                    "retained_earnings": 150,
+                    "other_equity": 30,
+                },
+            },
+            "assumptions": {
+                "revenue_growth": 0.10,
+                "gross_margin": 0.40,
+                "ebitda_margin": 0.18,
+                "da_pct_revenue": 0.04,
+                "capex_pct_revenue": 0.05,
+                "ar_pct_revenue": 0.20,
+                "inventory_pct_cogs": 0.20,
+                "other_current_assets_pct_revenue": 0.02,
+                "ap_pct_cogs": 0.25,
+                "accrued_liabilities_pct_revenue": 0.04,
+                "tax_rate": 0.25,
+                "interest_rate": 0.08,
+                "debt_issuance": 0,
+                "debt_repayment": 5,
+                "dividend_payout_ratio": 0.20,
+            },
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "calculated_from_user_inputs"
+    projection = body["projections"][0]
+    assert projection["checks"]["balance_sheet_balances"] is True
+    assert projection["checks"]["cash_roll_forward_balances"] is True
