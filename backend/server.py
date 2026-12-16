@@ -15,6 +15,7 @@ from market import get_quote, get_quotes, get_history
 from news import fetch_news, fetch_news_for_query
 from analysis import technical_signal, ai_commentary
 from finance_routes import router as finance_router
+from providers.fmp import FMPProviderError, search_indian_symbols
 
 mongo_url = os.environ.get("MONGO_URL")
 client = AsyncIOMotorClient(mongo_url) if mongo_url else None
@@ -140,13 +141,28 @@ async def stock_history(symbol: str, period: str = "3mo", interval: str = "1d"):
 
 # ---------- SEARCH ----------
 @api_router.get("/search")
-async def search(q: str = Query(..., min_length=1)):
+async def search(q: str = Query(..., min_length=1, max_length=80)):
+    if os.getenv("FMP_API_KEY"):
+        try:
+            matches = search_indian_symbols(q, limit=15)
+            return {
+                "query": q, "matches": matches, "coverage": "provider_search",
+                "source": "Financial Modeling Prep stable API",
+            }
+        except FMPProviderError as exc:
+            return {
+                "query": q, "matches": [], "coverage": "unavailable",
+                "source": "Financial Modeling Prep stable API", "message": str(exc),
+            }
     ql = q.lower()
-    matches = []
-    for s in STOCKS:
-        if ql in s[0].lower() or ql in s[1].lower():
-            matches.append({"symbol": s[0], "name": s[1], "sector_id": s[2]})
-    return {"query": q, "matches": matches[:15]}
+    matches = [
+        {"symbol": item[0], "name": item[1], "sector_id": item[2]}
+        for item in STOCKS if ql in item[0].lower() or ql in item[1].lower()
+    ]
+    return {
+        "query": q, "matches": matches[:15], "coverage": "limited_reference_universe",
+        "source": "Bundled static company-name lookup; no market or financial data is implied",
+    }
 
 
 # ---------- NEWS ----------
