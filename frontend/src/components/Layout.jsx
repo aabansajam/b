@@ -53,8 +53,8 @@ export default function Layout() {
           <kbd className="px-1.5 py-0.5 bg-[#1a1a1c] text-[10px]">⌘K</kbd>
         </button>
         <div className="flex items-center gap-2 text-[11px] mono text-zinc-500">
-          <span className="live-dot" />
-          NSE • BSE • LIVE
+          <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
+          NSE • BSE • PROVIDER STATUS
         </div>
       </header>
 
@@ -65,8 +65,8 @@ export default function Layout() {
       </main>
 
       <footer className="h-9 border-t border-border bg-[#0A0A0A] px-4 flex items-center justify-between mono text-[10px] text-zinc-500 tracking-widest">
-        <span>TERMINAL99 v0.1 · CURATED NSE/BSE FEED · NEWS RSS · AI: CLAUDE SONNET 4.6</span>
-        <span>DATA DELAYED 15 MIN · NOT FINANCIAL ADVICE</span>
+        <span>TERMINAL99 · MARKET DATA: UNOFFICIAL PROVIDER · DELAY STATUS UNKNOWN</span>
+        <span>UNVERIFIED FINANCIAL FIGURES DISABLED · RESEARCH MODULES IN DEVELOPMENT</span>
       </footer>
 
       <SearchPalette open={searchOpen} onClose={setSearchOpen} />
