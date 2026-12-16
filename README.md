@@ -94,6 +94,12 @@ The engine links revenue, gross profit, EBITDA, D&A, EBIT, interest, tax and net
 
 This is a simplified planning model, not a complete company-specific model. It does not yet calculate deferred taxes, detailed fixed-asset classes, lease schedules, working-capital days, minority-interest changes, cash sweeps or automatic funding for cash deficits. Its outputs are calculated from caller-supplied inputs, not retrieved company data.
 
+## Comparable valuation endpoint
+
+The caller-supplied comparable valuation engine is available at `POST /api/valuation/comparable`. The request contains company metrics (EPS, book value per share, EBITDA, revenue, net debt and shares outstanding) plus peer multiples for P/E, P/B, EV/EBITDA and EV/Sales. The API calculates peer medians and implied values per share using the unit conventions documented in the response.
+
+No peer group is selected or sourced yet. This calculation is only as reliable as the company metrics and peer multiples supplied to it. Missing metrics or peer inputs remain unavailable rather than being inferred.
+
 ## DCF endpoint
 
 The input amounts and cash flows must all be in INR crore. Shares outstanding must be in crore shares. The result is INR per share.
