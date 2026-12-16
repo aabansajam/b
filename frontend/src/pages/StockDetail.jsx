@@ -5,11 +5,10 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart,
 import { Brain, AlertTriangle, TrendingUp } from "lucide-react";
 
 const verdictColor = (v) => {
-  if (v?.includes("STRONG BUY")) return "#00FF00";
-  if (v?.includes("BUY")) return "#86EFAC";
-  if (v?.includes("HOLD")) return "#FF9800";
-  if (v?.includes("REDUCE")) return "#FB923C";
-  return "#FF3333";
+  if (v?.includes("BULLISH")) return "#86EFAC";
+  if (v?.includes("BEARISH")) return "#FB923C";
+  if (v?.includes("NEUTRAL")) return "#FF9800";
+  return "#71717A";
 };
 
 export default function StockDetail() {
@@ -56,7 +55,11 @@ export default function StockDetail() {
           <div className={`mono text-lg ${colorClass(q.change_pct)}`} data-testid="stock-change">
             {fmtNum(q.change)} · {fmtPct(q.change_pct)}
           </div>
-          <div className="mono text-[10px] text-zinc-600 uppercase tracking-widest mt-1">{q.source}</div>
+          <div className="mono text-[10px] text-zinc-600 uppercase tracking-widest mt-1">
+            {q.available
+              ? `${q.source} · Delay: ${q.delay_status} · Retrieved ${q.retrieved_at ? new Date(q.retrieved_at).toLocaleString("en-IN") : "unknown"}`
+              : `QUOTE UNAVAILABLE · ${q.error || "Provider data unavailable"}`}
+          </div>
         </div>
       </div>
 
@@ -65,6 +68,7 @@ export default function StockDetail() {
         <div className="lg:col-span-2 border-r border-b border-border">
           <div className="section-header"><span>// PRICE · 3 MONTHS</span></div>
           <div className="p-4 h-[360px]" data-testid="stock-chart">
+            {chartData.length > 0 ? (
             <ResponsiveContainer>
               <AreaChart data={chartData}>
                 <defs>
@@ -79,6 +83,11 @@ export default function StockDetail() {
                 <Area type="monotone" dataKey="close" stroke="#FF9800" strokeWidth={2} fill="url(#g)" />
               </AreaChart>
             </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center mono text-xs text-zinc-500">
+                Historical price data is unavailable from the configured provider.
+              </div>
+            )}
           </div>
 
           {/* Stats grid */}
@@ -121,10 +130,10 @@ export default function StockDetail() {
                 <div className="flex-1 h-2 bg-[#1a1a1c]">
                   <div
                     className="h-full"
-                    style={{ width: `${analysis.technical.score}%`, background: verdictColor(analysis.technical.verdict) }}
+                    style={{ width: `${Number(analysis.technical.score || 0)}%`, background: verdictColor(analysis.technical.verdict) }}
                   />
                 </div>
-                <span className="mono text-xs text-zinc-300">{analysis.technical.score}/100</span>
+                <span className="mono text-xs text-zinc-300">{analysis.technical.score === null ? "—" : `${analysis.technical.score}/100`}</span>
               </div>
 
               <div className="mt-6 grid grid-cols-3 gap-3 mono text-xs">
@@ -166,7 +175,7 @@ export default function StockDetail() {
         <div>
           {(analysis?.news || []).map((n, idx) => (
             <a key={idx} href={n.link} target="_blank" rel="noreferrer" className="block px-4 py-3 cmd-row flex items-start gap-3" data-testid={`stock-news-${idx}`}>
-              <div className="mono text-[10px] text-zinc-600 min-w-[80px]">{new Date(n.published).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}</div>
+              <div className="mono text-[10px] text-zinc-600 min-w-[80px]">{n.published ? new Date(n.published).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" }) : "DATE UNKNOWN"}</div>
               <div className="flex-1">
                 <div className="text-sm text-zinc-100">{n.title}</div>
                 <div className="mono text-[10px] text-amber uppercase tracking-widest mt-1">{n.source}</div>
