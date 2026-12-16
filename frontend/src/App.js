@@ -9,6 +9,7 @@ import News from "@/pages/News";
 import { PortfoliosList, PortfolioDetail } from "@/pages/Portfolios";
 import MutualFunds from "@/pages/MutualFunds";
 import Recommend from "@/pages/Recommend";
+import ModelBuilder from "@/pages/ModelBuilder";
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
           <Route path="/sectors/:sectorId" element={<SectorDetail />} />
           <Route path="/stocks/:symbol" element={<StockDetail />} />
           <Route path="/news" element={<News />} />
+          <Route path="/models" element={<ModelBuilder />} />
           <Route path="/portfolios" element={<PortfoliosList />} />
           <Route path="/portfolios/:id" element={<PortfolioDetail />} />
           <Route path="/mutual-funds" element={<MutualFunds />} />
