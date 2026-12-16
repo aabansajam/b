@@ -108,7 +108,7 @@ export default function Dashboard() {
               >
                 <div className="flex items-start gap-3">
                   <div className="mono text-[10px] text-zinc-600 min-w-[60px] pt-0.5">
-                    {new Date(n.published).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                    {n.published ? new Date(n.published).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—"}
                   </div>
                   <div className="flex-1">
                     <div className="text-sm text-zinc-100 leading-snug">{n.title}</div>
