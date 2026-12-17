@@ -652,7 +652,7 @@ async def health():
         "database": database_status,
         "market_data_provider": "Yahoo Finance via yfinance (unofficial)",
         "market_data_delay_status": "unknown",
-        "workspace_auth_configured": bool(db is not None and jwt_secret and len(jwt_secret.encode("utf-8")) >= 32),
+        "workspace_auth_configured": bool(database_status == "connected" and jwt_secret and len(jwt_secret.encode("utf-8")) >= 32),
     }
 
 
