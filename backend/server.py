@@ -1,11 +1,17 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Query, Header, Depends
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Literal
+from datetime import datetime, timezone
+import re
+import uuid
+from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
+from auth import hash_password, verify_password, create_access_token, decode_access_token
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -23,6 +29,7 @@ mongo_url = os.environ.get("MONGO_URL")
 db_name = os.environ.get("DB_NAME")
 client = AsyncIOMotorClient(mongo_url) if mongo_url else None
 db = client[db_name] if client and db_name else None
+jwt_secret = os.environ.get("JWT_SECRET")
 
 app = FastAPI(title="Terminal99 — Indian Markets")
 api_router = APIRouter(prefix="/api")
@@ -293,6 +300,318 @@ async def company_news(symbol: str, limit: int = 10):
 
 
 
+class RegisterRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=12, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class WatchlistCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+
+
+class WatchlistSymbolRequest(BaseModel):
+    symbol: str = Field(min_length=1, max_length=30)
+    action: Literal["add", "remove"] = "add"
+
+
+class PaperPortfolioCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+class PaperPositionRequest(BaseModel):
+    symbol: str = Field(min_length=1, max_length=30)
+    shares: float = Field(gt=0, le=1000000000)
+    average_cost: float = Field(gt=0, le=1000000000)
+
+
+def _require_workspace():
+    if db is None:
+        raise HTTPException(
+            503,
+            "Workspace storage is not configured. Set MONGO_URL and DB_NAME on the server.",
+        )
+    if not jwt_secret or len(jwt_secret.encode("utf-8")) < 32:
+        raise HTTPException(
+            503,
+            "Authentication is not configured. Set a strong JWT_SECRET on the server.",
+        )
+
+
+def _normalise_email(email: str) -> str:
+    value = email.strip().lower()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+        raise HTTPException(422, "Enter a valid email address.")
+    return value
+
+
+def _normalise_symbol(symbol: str) -> str:
+    value = symbol.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9][A-Z0-9.&_-]{0,29}", value):
+        raise HTTPException(422, "Invalid stock symbol.")
+    return value
+
+
+def _user_public(user: dict) -> dict:
+    return {
+        "id": str(user["_id"]),
+        "email": user["email"],
+        "created_at": user.get("created_at"),
+    }
+
+
+async def _current_user(authorization: Optional[str] = Header(default=None)):
+    _require_workspace()
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "A bearer access token is required.")
+    token = authorization[7:].strip()
+    try:
+        claims = decode_access_token(token, jwt_secret)
+    except ValueError:
+        raise HTTPException(401, "Access token is invalid or expired.")
+    user = await db.users.find_one({"_id": claims["sub"]})
+    if not user:
+        raise HTTPException(401, "Account not found.")
+    return user
+
+
+@api_router.post("/auth/register")
+async def register_account(payload: RegisterRequest):
+    _require_workspace()
+    email = _normalise_email(payload.email)
+    try:
+        password_hash = hash_password(payload.password)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    await db.users.create_index("email", unique=True)
+    user_id = uuid.uuid4().hex
+    user = {
+        "_id": user_id,
+        "email": email,
+        "password_hash": password_hash,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        await db.users.insert_one(user)
+    except DuplicateKeyError:
+        raise HTTPException(409, "An account with this email already exists.")
+    token = create_access_token(user_id, email, jwt_secret)
+    return {"access_token": token, "token_type": "bearer", "user": _user_public(user)}
+
+
+@api_router.post("/auth/login")
+async def login_account(payload: LoginRequest):
+    _require_workspace()
+    email = _normalise_email(payload.email)
+    user = await db.users.find_one({"email": email})
+    if not user or not verify_password(payload.password, user.get("password_hash", "")):
+        raise HTTPException(401, "Email or password is incorrect.")
+    token = create_access_token(str(user["_id"]), email, jwt_secret)
+    return {"access_token": token, "token_type": "bearer", "user": _user_public(user)}
+
+
+@api_router.get("/auth/me")
+async def auth_me(user: dict = Depends(_current_user)):
+    return {"user": _user_public(user)}
+
+
+@api_router.get("/watchlists")
+async def list_watchlists(user: dict = Depends(_current_user)):
+    rows = await db.watchlists.find({"user_id": str(user["_id"])}).sort("created_at", -1).to_list(length=100)
+    return {"watchlists": [
+        {"id": row["_id"], "name": row["name"], "symbols": row.get("symbols", []),
+         "created_at": row.get("created_at"), "updated_at": row.get("updated_at")}
+        for row in rows
+    ]}
+
+
+@api_router.post("/watchlists")
+async def create_watchlist(
+    payload: WatchlistCreateRequest,
+    user: dict = Depends(_current_user),
+):
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(422, "Watchlist name cannot be blank.")
+    now = datetime.now(timezone.utc).isoformat()
+    document = {
+        "_id": uuid.uuid4().hex,
+        "user_id": str(user["_id"]),
+        "name": name,
+        "symbols": [],
+        "created_at": now,
+        "updated_at": now,
+    }
+    await db.watchlists.insert_one(document)
+    return {"id": document["_id"], "name": name, "symbols": []}
+
+
+@api_router.put("/watchlists/{watchlist_id}/symbols")
+async def update_watchlist_symbol(
+    watchlist_id: str,
+    payload: WatchlistSymbolRequest,
+    user: dict = Depends(_current_user),
+):
+    symbol = _normalise_symbol(payload.symbol)
+    watchlist = await db.watchlists.find_one({
+        "_id": watchlist_id,
+        "user_id": str(user["_id"]),
+    })
+    if not watchlist:
+        raise HTTPException(404, "Watchlist not found.")
+    symbols = list(watchlist.get("symbols", []))
+    if payload.action == "add":
+        if symbol not in symbols:
+            symbols.append(symbol)
+    else:
+        symbols = [item for item in symbols if item != symbol]
+    await db.watchlists.update_one(
+        {"_id": watchlist_id, "user_id": str(user["_id"])},
+        {"$set": {"symbols": symbols, "updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    return {"id": watchlist_id, "symbols": symbols}
+
+
+@api_router.delete("/watchlists/{watchlist_id}")
+async def delete_watchlist(
+    watchlist_id: str,
+    user: dict = Depends(_current_user),
+):
+    result = await db.watchlists.delete_one({
+        "_id": watchlist_id,
+        "user_id": str(user["_id"]),
+    })
+    if result.deleted_count == 0:
+        raise HTTPException(404, "Watchlist not found.")
+    return {"deleted": True, "id": watchlist_id}
+
+
+@api_router.get("/paper-portfolios")
+async def list_paper_portfolios(user: dict = Depends(_current_user)):
+    rows = await db.paper_portfolios.find({"user_id": str(user["_id"])}).sort("created_at", -1).to_list(length=100)
+    return {"portfolios": [
+        {"id": row["_id"], "name": row["name"], "positions": row.get("positions", []),
+         "created_at": row.get("created_at"), "updated_at": row.get("updated_at")}
+        for row in rows
+    ]}
+
+
+@api_router.post("/paper-portfolios")
+async def create_paper_portfolio(
+    payload: PaperPortfolioCreateRequest,
+    user: dict = Depends(_current_user),
+):
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(422, "Portfolio name cannot be blank.")
+    now = datetime.now(timezone.utc).isoformat()
+    document = {
+        "_id": uuid.uuid4().hex,
+        "user_id": str(user["_id"]),
+        "name": name,
+        "positions": [],
+        "created_at": now,
+        "updated_at": now,
+    }
+    await db.paper_portfolios.insert_one(document)
+    return {"id": document["_id"], "name": name, "positions": []}
+
+
+@api_router.put("/paper-portfolios/{portfolio_id}/positions")
+async def upsert_paper_position(
+    portfolio_id: str,
+    payload: PaperPositionRequest,
+    user: dict = Depends(_current_user),
+):
+    symbol = _normalise_symbol(payload.symbol)
+    portfolio = await db.paper_portfolios.find_one({
+        "_id": portfolio_id,
+        "user_id": str(user["_id"]),
+    })
+    if not portfolio:
+        raise HTTPException(404, "Paper portfolio not found.")
+    positions = list(portfolio.get("positions", []))
+    new_position = {
+        "symbol": symbol,
+        "shares": float(payload.shares),
+        "average_cost": float(payload.average_cost),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    found = False
+    for index, existing in enumerate(positions):
+        if existing.get("symbol") == symbol:
+            positions[index] = new_position
+            found = True
+            break
+    if not found:
+        positions.append(new_position)
+    await db.paper_portfolios.update_one(
+        {"_id": portfolio_id, "user_id": str(user["_id"])},
+        {"$set": {"positions": positions, "updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    return {"id": portfolio_id, "positions": positions}
+
+
+@api_router.get("/paper-portfolios/{portfolio_id}/valuation")
+async def value_paper_portfolio(
+    portfolio_id: str,
+    user: dict = Depends(_current_user),
+):
+    portfolio = await db.paper_portfolios.find_one({
+        "_id": portfolio_id,
+        "user_id": str(user["_id"]),
+    })
+    if not portfolio:
+        raise HTTPException(404, "Paper portfolio not found.")
+    positions = portfolio.get("positions", [])
+    quotes = get_quotes([position["symbol"] for position in positions])
+    quote_map = {quote["symbol"]: quote for quote in quotes}
+    valued = []
+    total_cost = 0.0
+    total_market_value = 0.0
+    unavailable = 0
+    for position in positions:
+        quote = quote_map.get(position["symbol"], {})
+        cost = position["shares"] * position["average_cost"]
+        total_cost += cost
+        market_value = None
+        pnl = None
+        pnl_pct = None
+        if quote.get("available") and quote.get("price") is not None:
+            market_value = position["shares"] * quote["price"]
+            pnl = market_value - cost
+            pnl_pct = (pnl / cost) * 100 if cost else None
+            total_market_value += market_value
+        else:
+            unavailable += 1
+        valued.append({
+            **position,
+            "market_price": quote.get("price") if quote.get("available") else None,
+            "market_value": market_value,
+            "unrealised_pnl": pnl,
+            "unrealised_pnl_pct": pnl_pct,
+            "quote_source": quote.get("source"),
+            "quote_retrieved_at": quote.get("retrieved_at"),
+            "quote_delay_status": quote.get("delay_status", "unknown"),
+        })
+    all_available = unavailable == 0
+    return {
+        "id": portfolio_id,
+        "name": portfolio["name"],
+        "positions": valued,
+        "total_cost": total_cost,
+        "total_market_value": total_market_value if all_available else None,
+        "unrealised_pnl": total_market_value - total_cost if all_available else None,
+        "unavailable_positions": unavailable,
+        "status": "available" if all_available else "partial",
+        "note": "Paper tracking only. No broker connection or real order execution exists.",
+    }
+
+
 @api_router.get("/health")
 async def health():
     database_status = "not_configured" if db is None else "connected"
@@ -307,6 +626,7 @@ async def health():
         "database": database_status,
         "market_data_provider": "Yahoo Finance via yfinance (unofficial)",
         "market_data_delay_status": "unknown",
+        "workspace_auth_configured": bool(db is not None and jwt_secret and len(jwt_secret.encode("utf-8")) >= 32),
     }
 
 
