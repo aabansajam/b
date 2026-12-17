@@ -53,3 +53,10 @@ The first version is implemented in `backend/modelling.py`. It accepts caller-su
 The model returns an annual income statement, cash flow statement and balance sheet for each forecast year. Opening balance sheet validation and per-year balance sheet/cash roll-forward checks are mandatory. A negative closing cash balance is flagged as a funding shortfall rather than being concealed by an automatically invented debt facility.
 
 This is a transparent educational / planning engine. It is not yet a fully general three-statement model. Deferred tax, leases, fixed-asset roll-forward by asset class, detailed interest/debt tranches, minority interest and automatic cash sweep/funding are not included.
+
+
+## FMP Stable API adapters
+
+The provider layer now exposes company profile, ticker-filtered stock news and annual/quarterly financial statements through the FMP Stable API. Credentials are sent in an API request header and remain server-side. Every company record is checked against the requested ticker. News entries are filtered to that symbol and sorted by the provider publication timestamp. Profile, news and statement adapters distinguish missing credentials, no records, invalid responses, rate limits and subscription-denied responses.
+
+The FMP docs label company profile and statement endpoints as worldwide, and provide a stock-news endpoint. This does not prove the user's key has access to a particular endpoint or that a given NSE/BSE ticker has complete history. Live account testing is still required. Financial statement value scales remain unnormalised.
