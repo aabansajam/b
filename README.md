@@ -9,17 +9,17 @@ Terminal99 is an educational NSE/BSE-oriented research workspace. The project is
 | Market dashboard | NIFTY/SENSEX and tracked-universe breadth, top movers, sector summaries and RSS news; quote availability depends on the unofficial yfinance adapter |
 | Company identity | Static tracked-company identity list; not a complete exchange security master |
 | OHLC chart | Provider-sourced daily candles when history is available |
-| Technical indicators | RSI, SMA20/50, MACD, Bollinger Bands and volume-vs-average; descriptive only |
+| Technical indicators | RSI, SMA20/50, MACD, Bollinger Bands, volume and observed 20-session high/low; descriptive only |
 | Company profile | FMP adapter and on-demand UI; live Indian coverage not verified |
 | Company news | FMP ticker-filtered news adapter and on-demand UI; plan entitlement and Indian coverage unverified |
 | Financial statements | FMP annual/quarterly income, balance-sheet and cash-flow adapter; on-demand UI; live Indian-symbol coverage not verified |
-| Three-statement model | Input-driven simplified annual projections, linked IS/BS/CF, balance and cash roll-forward checks |
+| Three-statement model | Input-driven simplified annual projections, linked IS/BS/CF, balance and cash roll-forward checks; FCFF output can prefill DCF |
 | DCF valuation | Input-driven FCFF/Gordon-growth DCF, WACC/growth sensitivity and a web UI |
 | Comparable valuation | Input-driven P/E, P/B, EV/EBITDA and EV/Sales peer-median calculations and a web UI |
 | AI equity research | Disabled until verified filings, document retrieval, and claim-level citations are implemented |
 | Official NSE/BSE corporate disclosures | Not integrated; official exchange data access/licensing must be assessed |
-| Authentication | Not implemented |
-| User watchlists / paper portfolios | Not implemented; previous static public-holdings examples are disabled |
+| Authentication | Email/password registration and bearer-token login implemented; deployment hardening remains |
+| User watchlists / paper portfolios | MongoDB-backed account-scoped watchlists, quote refresh, paper positions, on-demand valuation and user-triggered history snapshots; database is not configured here |
 | Mutual-fund data | Not integrated; previous unsourced NAV/return values are disabled |
 | Database persistence | MongoDB-backed users, watchlists and paper portfolios implemented; no database instance is configured or connected in this environment |
 | Replit deployment | No accessible Replit App was returned by the connected Replit search; deployment not verified |
