@@ -16,13 +16,17 @@ Last updated: 17 December 2026
 - Added a simplified linked three-statement forecast engine and interactive modelling page.
 - Added an input-driven FCFF DCF engine and web workspace, including sensitivity analysis.
 - Added an input-driven comparable-company valuation engine and web workspace.
+- Connected three-statement forecast FCFF, ending cash and debt into the DCF workspace; WACC, terminal growth and share count remain explicit inputs.
+- Added scrypt password hashes, HS256 bearer sessions, account-scoped MongoDB watchlists and paper portfolios.
+- Added on-demand provider quote refresh for watchlists and user-triggered paper valuation snapshots/history.
+- Added in-memory database integration tests for registration, login, ownership isolation, watchlist quotes and paper valuation.
 - Disabled unsupported public-portfolio, mutual-fund and AI-allocation endpoints and replaced their pages with clear status messages.
 - Added backend unit tests, API smoke tests and GitHub Actions frontend-build/backend-test jobs.
 - Added architecture and setup documentation.
 
 ## Verification
 
-The latest fully completed CI job at the time of this note passed the backend tests and frontend build for the earlier market-dashboard/model feature commits. Later FMP and profile/news changes have backend test jobs passing where observed; frontend build runs were still in progress when status was last checked. A final run for the latest branch commit is required before merge.
+The latest completed backend jobs pass through the watchlist/paper history work; the newest frontend build is being run after the DCF model handoff UI changes. The final current-HEAD CI result must be checked before merge.
 
 ## In progress / not production-ready
 
@@ -35,7 +39,7 @@ The latest fully completed CI job at the time of this note passed the backend te
 | DCF | Input-driven calculation complete | Needs linked source-verified financials and WACC inputs |
 | Comparable valuation | Input-driven calculation complete | Needs peer universe selection and verified metrics/multiples |
 | Authentication | Implemented at API level with salted scrypt passwords and HS256 bearer tokens | Needs configured DB/secret, rate limits, verified email/recovery and production cookie strategy |
-| Watchlists / paper portfolios | MongoDB CRUD and quote-based paper valuation implemented; frontend workspace added | Requires configured/reachable MongoDB and JWT secret for runtime use |
+| Watchlists / paper portfolios | MongoDB CRUD, watchlist quote refresh, position add/update/remove, paper valuation and user-triggered snapshots/history; frontend workspace added | Requires configured/reachable MongoDB and JWT secret for runtime use; snapshot chart is sparse and only records on manual refresh when all quotes are available |
 | Mutual funds | Disabled | Needs verified NAV / performance source |
 | Database | MongoDB collections used for accounts, watchlists and paper portfolios | Needs configured instance, indexes, backup/retention policy and production connectivity test |
 | Replit app | Not found through connected Replit app search | No accessible app ID; cannot update or publish a verified Replit app |
