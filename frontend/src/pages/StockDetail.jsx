@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { api, fmtNum, fmtPct, fmtCr, colorClass, cleanSymbol } from "@/lib/api";
 import { AlertTriangle, TrendingUp } from "lucide-react";
 import FinancialStatements from "@/components/FinancialStatements";
+import CompanyProfileAndNews from "@/components/CompanyProfileAndNews";
 
 const trendColor = (value) => {
   if (value?.includes("BULLISH")) return "#86EFAC";
@@ -253,6 +254,7 @@ export default function StockDetail() {
         </div>
       </div>
 
+      <CompanyProfileAndNews symbol={symbol} />
       <FinancialStatements symbol={symbol} />
 
       <div className="border-b border-border">
