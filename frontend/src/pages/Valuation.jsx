@@ -1,14 +1,15 @@
 import React, { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api, fmtNum } from "@/lib/api";
 import { Calculator, Activity, AlertTriangle } from "lucide-react";
 
 const blankDcf = {
-  freeCashFlows: "100, 110, 120, 130, 140",
-  wacc: "10",
-  terminalGrowth: "3",
-  cash: "0",
-  debt: "0",
-  minority: "0",
+  freeCashFlows: "",
+  wacc: "",
+  terminalGrowth: "",
+  cash: "",
+  debt: "",
+  minority: "",
   shares: "",
   marketPrice: "",
 };
@@ -79,8 +80,15 @@ function money(value, digits = 2) {
 }
 
 export default function Valuation() {
+  const location = useLocation();
+  const importedModel = location.state?.freeCashFlows;
   const [mode, setMode] = useState("dcf");
-  const [dcf, setDcf] = useState(blankDcf);
+  const [dcf, setDcf] = useState(() => ({
+    ...blankDcf,
+    freeCashFlows: Array.isArray(importedModel) ? importedModel.join(", ") : "",
+    cash: location.state?.cashAndEquivalents === undefined ? "" : String(location.state.cashAndEquivalents),
+    debt: location.state?.totalDebt === undefined ? "" : String(location.state.totalDebt),
+  }));
   const [comparable, setComparable] = useState(blankComparable);
   const [dcfResult, setDcfResult] = useState(null);
   const [comparableResult, setComparableResult] = useState(null);
@@ -188,7 +196,7 @@ export default function Valuation() {
           <div className="p-6 border-b border-border">
             <div className="mono text-[10px] uppercase tracking-widest text-amber">01 / Forecast cash flows</div>
             <div className="mt-4 max-w-3xl">
-              <Field label="Forecast free cash flows · comma-separated" value={dcf.freeCashFlows} onChange={(v) => setDcfField("freeCashFlows", v)} suffix="₹ Cr" required placeholder="e.g. 100, 110, 120" />
+              <Field label="Forecast free cash flows · comma-separated" value={dcf.freeCashFlows} onChange={(v) => setDcfField("freeCashFlows", v)} suffix="₹ Cr" required placeholder="e.g. 1200, 1350, 1490" />
               <p className="text-[11px] text-zinc-600 mt-2">Enter one annual FCFF per forecast year, in chronological order. Negative values are accepted if justified by your model.</p>
             </div>
           </div>
