@@ -16,10 +16,10 @@ from auth import hash_password, verify_password, create_access_token, decode_acc
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-from data import SECTORS, STOCKS, STOCK_MAP, INDICES, PORTFOLIOS, MUTUAL_FUNDS
+from data import SECTORS, STOCKS, STOCK_MAP, INDICES
 from market import get_quote, get_quotes, get_history
 from news import fetch_news, fetch_news_for_query
-from analysis import technical_signal, ai_commentary, ai_allocation
+from analysis import technical_signal, ai_commentary
 from valuation import calculate_dcf
 from modelling import build_three_statement_model
 from relative_valuation import calculate_relative_valuation
