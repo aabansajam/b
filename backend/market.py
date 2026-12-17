@@ -178,7 +178,11 @@ def _yfinance_quote(symbol: str) -> dict:
             "open": _number(info.get("open") or info.get("openPrice")),
             "high": _number(info.get("day_high") or info.get("dayHigh")),
             "low": _number(info.get("day_low") or info.get("dayLow")),
-            "volume": int(info.get("last_volume") or info.get("lastVolume") or 0),
+            "volume": (
+            int(_number(info.get("last_volume") or info.get("lastVolume")))
+            if _number(info.get("last_volume") or info.get("lastVolume")) is not None
+            else None
+        ),
             "currency": "INR",
             "source": _YF_SOURCE,
             "available": True,
