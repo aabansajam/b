@@ -21,7 +21,7 @@ Terminal99 is an educational NSE/BSE-oriented research workspace. The project is
 | Authentication | Not implemented |
 | User watchlists / paper portfolios | Not implemented; previous static public-holdings examples are disabled |
 | Mutual-fund data | Not integrated; previous unsourced NAV/return values are disabled |
-| Database persistence | Optional MongoDB connection/health check exists; financial/user persistence is not implemented |
+| Database persistence | MongoDB-backed users, watchlists and paper portfolios implemented; no database instance is configured or connected in this environment |
 | Replit deployment | No accessible Replit App was returned by the connected Replit search; deployment not verified |
 | Production deployment | Not deployed/verified |
 
@@ -62,7 +62,7 @@ pip install -r requirements.txt
 uvicorn server:app --reload --host 0.0.0.0 --port 8000
 ```
 
-The backend uses yfinance for unofficial quote/history access and FMP when an FMP key is configured. If MongoDB variables are absent, the API starts in degraded mode and user/data persistence is unavailable.
+The backend prefers FMP quote/batch-quote and daily EOD history endpoints when an FMP key is configured, with unofficial yfinance as a real-data fallback. Market-data delay remains unknown. If MongoDB variables or a strong JWT secret are absent, the API starts in degraded mode and account workspaces are disabled.
 
 ### Frontend
 
@@ -78,6 +78,19 @@ yarn start
 ```
 
 For deployment, set `CORS_ORIGINS` to the exact frontend origin(s), comma-separated. Do not set credentialed CORS to a wildcard.
+
+### Server-side environment variables
+
+Copy `backend/.env.example` to `backend/.env` for local development, then configure:
+
+- `MONGO_URL` — MongoDB connection URL.
+- `DB_NAME` — database name.
+- `JWT_SECRET` — random signing secret of at least 32 bytes. Keep it private.
+- `FMP_API_KEY` — optional FMP key for quotes, EOD history, company profile, company news and financial statements.
+- `FMP_BASE_URL` — optional FMP Stable API base URL.
+- `CORS_ORIGINS` — comma-separated exact frontend origins. Never use `*` with credentialed CORS.
+
+The personal workspace will not accept registration or login unless MongoDB passes a health check and `JWT_SECRET` is configured. No real broker connection or order execution is implemented. Browser access tokens are held only in session storage for the current tab; an Internet-facing production release should move to an HttpOnly secure cookie and add rate limiting, account recovery, email verification and security monitoring.
 
 ### Backend tests
 
