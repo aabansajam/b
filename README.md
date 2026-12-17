@@ -92,6 +92,8 @@ Copy `backend/.env.example` to `backend/.env` for local development, then config
 
 The personal workspace will not accept registration or login unless MongoDB passes a health check and `JWT_SECRET` is configured. No real broker connection or order execution is implemented. Browser access tokens are held only in session storage for the current tab; an Internet-facing production release should move to an HttpOnly secure cookie and add rate limiting, account recovery, email verification and security monitoring.
 
+Watchlists can refresh provider quotes on demand. Paper positions can be added/updated and removed. A paper valuation snapshot is stored only when all positions have available quotes; history points are created by user refreshes, so the chart is a sparse user-triggered log rather than a continuous market-time performance series.
+
 ### Backend tests
 
 ```bash
