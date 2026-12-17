@@ -457,6 +457,27 @@ async def create_watchlist(
     return {"id": document["_id"], "name": name, "symbols": []}
 
 
+@api_router.get("/watchlists/{watchlist_id}/quotes")
+async def watchlist_quotes(
+    watchlist_id: str,
+    user: dict = Depends(_current_user),
+):
+    watchlist = await db.watchlists.find_one({
+        "_id": watchlist_id,
+        "user_id": str(user["_id"]),
+    })
+    if not watchlist:
+        raise HTTPException(404, "Watchlist not found.")
+    symbols = list(watchlist.get("symbols", []))
+    quotes = get_quotes(symbols)
+    return {
+        "watchlist_id": watchlist_id,
+        "quotes": quotes,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "delay_status": "unknown",
+    }
+
+
 @api_router.put("/watchlists/{watchlist_id}/symbols")
 async def update_watchlist_symbol(
     watchlist_id: str,
@@ -582,6 +603,42 @@ async def delete_paper_position(
     return {"id": portfolio_id, "symbol": normalised_symbol, "deleted": True}
 
 
+@api_router.get("/paper-portfolios/{portfolio_id}/history")
+async def paper_portfolio_history(
+    portfolio_id: str,
+    limit: int = 30,
+    user: dict = Depends(_current_user),
+):
+    if not 1 <= limit <= 100:
+        raise HTTPException(422, "limit must be between 1 and 100.")
+    portfolio = await db.paper_portfolios.find_one({
+        "_id": portfolio_id,
+        "user_id": str(user["_id"]),
+    })
+    if not portfolio:
+        raise HTTPException(404, "Paper portfolio not found.")
+    snapshots = await db.paper_portfolio_snapshots.find({
+        "portfolio_id": portfolio_id,
+        "user_id": str(user["_id"]),
+    }).sort("recorded_at", -1).to_list(length=limit)
+    snapshots.reverse()
+    return {
+        "id": portfolio_id,
+        "history": [
+            {
+                "recorded_at": row["recorded_at"],
+                "total_cost": row["total_cost"],
+                "total_market_value": row["total_market_value"],
+                "unrealised_pnl": row["unrealised_pnl"],
+                "currency": row.get("currency", "INR"),
+                "sources": row.get("sources", []),
+            }
+            for row in snapshots
+        ],
+        "note": "Snapshots are stored only when a user refreshes valuation and all position quotes are available.",
+    }
+
+
 @api_router.get("/paper-portfolios/{portfolio_id}/valuation")
 async def value_paper_portfolio(
     portfolio_id: str,
@@ -625,6 +682,22 @@ async def value_paper_portfolio(
             "quote_delay_status": quote.get("delay_status", "unknown"),
         })
     all_available = unavailable == 0
+    if all_available and positions:
+        await db.paper_portfolio_snapshots.insert_one({
+            "_id": uuid.uuid4().hex,
+            "portfolio_id": portfolio_id,
+            "user_id": str(user["_id"]),
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+            "total_cost": total_cost,
+            "total_market_value": total_market_value,
+            "unrealised_pnl": total_market_value - total_cost,
+            "currency": "INR",
+            "sources": sorted({
+                position["quote_source"]
+                for position in valued
+                if position.get("quote_source")
+            }),
+        })
     return {
         "id": portfolio_id,
         "name": portfolio["name"],
