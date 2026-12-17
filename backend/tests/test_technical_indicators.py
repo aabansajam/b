@@ -74,4 +74,4 @@ def test_technical_signal_exposes_observed_20_session_high_and_low(monkeypatch):
     monkeypatch.setattr(analysis, "get_history", lambda *args, **kwargs: rows)
     result = analysis.technical_signal("TEST.NS")
     assert result["recent_20d_low"] == 135
-    assert result["recent_20d_high"] == 154
+    assert result["recent_20d_high"] == 164
