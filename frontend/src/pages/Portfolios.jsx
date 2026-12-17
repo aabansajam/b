@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, fmtNum, fmtPct } from "@/lib/api";
 import { Briefcase, Plus, LogIn, LogOut, RefreshCw, Trash2, Eye, EyeOff } from "lucide-react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 const TOKEN_KEY = "terminal99_access_token";
 
@@ -53,12 +54,14 @@ function Workspace() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [watchlists, setWatchlists] = useState([]);
+  const [watchlistQuotes, setWatchlistQuotes] = useState({});
   const [portfolios, setPortfolios] = useState([]);
   const [watchlistName, setWatchlistName] = useState("");
   const [portfolioName, setPortfolioName] = useState("");
   const [watchSymbols, setWatchSymbols] = useState({});
   const [positionForms, setPositionForms] = useState({});
   const [valuations, setValuations] = useState({});
+  const [valuationHistory, setValuationHistory] = useState({});
   const [selectedPortfolio, setSelectedPortfolio] = useState(routePortfolioId || "");
 
   const setAuthHeader = useCallback((value) => {
@@ -74,6 +77,8 @@ function Workspace() {
     setWatchlists([]);
     setPortfolios([]);
     setValuations({});
+    setValuationHistory({});
+    setWatchlistQuotes({});
     setSelectedPortfolio("");
     setNotice("Signed out.");
     setError("");
@@ -194,6 +199,19 @@ function Workspace() {
     }
   };
 
+  const loadWatchlistQuotes = async (watchlistId) => {
+    setError("");
+    setBusy(true);
+    try {
+      const response = await api.get(`/watchlists/${watchlistId}/quotes`);
+      setWatchlistQuotes((current) => ({ ...current, [watchlistId]: response.data }));
+    } catch (requestError) {
+      setError(requestError?.response?.data?.detail || "Could not refresh watchlist quotes.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const deleteWatchlist = async (watchlistId) => {
     setBusy(true);
     setError("");
@@ -273,8 +291,12 @@ function Workspace() {
   const loadValuation = async (portfolioId) => {
     setError("");
     try {
-      const response = await api.get(`/paper-portfolios/${portfolioId}/valuation`);
-      setValuations((current) => ({ ...current, [portfolioId]: response.data }));
+      const [valuationResponse, historyResponse] = await Promise.all([
+        api.get(`/paper-portfolios/${portfolioId}/valuation`),
+        api.get(`/paper-portfolios/${portfolioId}/history`),
+      ]);
+      setValuations((current) => ({ ...current, [portfolioId]: valuationResponse.data }));
+      setValuationHistory((current) => ({ ...current, [portfolioId]: historyResponse.data.history || [] }));
     } catch (requestError) {
       setError(requestError?.response?.data?.detail || "Could not value this paper portfolio.");
     }
@@ -377,11 +399,27 @@ function Workspace() {
                   <div className="text-sm text-zinc-100">{watchlist.name}</div>
                   <button type="button" onClick={() => deleteWatchlist(watchlist.id)} disabled={busy} className="text-zinc-600 hover:text-red-300" aria-label="Delete watchlist"><Trash2 className="w-4 h-4" /></button>
                 </div>
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {(watchlist.symbols || []).map((symbol) => (
-                    <span key={symbol} className="px-2 py-1 border border-border mono text-[10px] text-zinc-300">{symbol}</span>
-                  ))}
-                  {!watchlist.symbols?.length && <span className="text-[11px] text-zinc-600">No symbols saved.</span>}
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
+                  <div className="mono text-[10px] text-zinc-600">{watchlist.symbols?.length || 0} SAVED SYMBOLS</div>
+                  <ActionButton onClick={() => loadWatchlistQuotes(watchlist.id)} disabled={busy || !watchlist.symbols?.length}><RefreshCw className="w-3 h-3" /> REFRESH QUOTES</ActionButton>
+                </div>
+                <div className="overflow-x-auto mt-2">
+                  <table className="w-full min-w-[420px] mono text-[10px]">
+                    <tbody>
+                      {(watchlistQuotes[watchlist.id]?.quotes || []).map((quote) => (
+                        <tr key={quote.symbol} className="border-t border-border">
+                          <td className="py-2 text-zinc-300">{quote.symbol}</td>
+                          <td className="py-2 text-right text-zinc-100">{quote.available && quote.price !== null ? `₹${fmtNum(quote.price)}` : "—"}</td>
+                          <td className={`py-2 text-right ${quote.change_pct === null || quote.change_pct === undefined ? "text-zinc-600" : quote.change_pct >= 0 ? "text-pos" : "text-neg"}`}>{quote.change_pct === null || quote.change_pct === undefined ? "N/A" : fmtPct(quote.change_pct)}</td>
+                          <td className="py-2 text-right text-zinc-600">{quote.source || "NO DATA"}</td>
+                        </tr>
+                      ))}
+                      {!watchlistQuotes[watchlist.id]?.quotes?.length && (watchlist.symbols || []).map((symbol) => (
+                        <tr key={symbol} className="border-t border-border"><td className="py-2 text-zinc-300" colSpan="4">{symbol} · quote not refreshed</td></tr>
+                      ))}
+                      {!watchlist.symbols?.length && <tr><td className="py-2 text-[11px] text-zinc-600">No symbols saved.</td></tr>}
+                    </tbody>
+                  </table>
                 </div>
                 <form onSubmit={(event) => updateWatchSymbol(event, watchlist.id, "add")} className="flex gap-2 mt-4">
                   <div className="flex-1"><TextInput label="Add NSE/BSE symbol" value={watchSymbols[watchlist.id] || ""} onChange={(value) => setWatchSymbols((current) => ({ ...current, [watchlist.id]: value }))} placeholder="e.g. TCS.NS" /></div>
@@ -443,6 +481,29 @@ function Workspace() {
                   </div>
                 )}
 
+
+                <div className="mt-5 border-t border-border pt-4">
+                  <div className="mono text-[10px] uppercase tracking-widest text-amber mb-2">Paper portfolio value history</div>
+                  {valuationHistory[selected.id]?.length > 1 ? (
+                    <div className="h-[220px]" data-testid="paper-portfolio-history-chart">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={valuationHistory[selected.id]}>
+                          <CartesianGrid stroke="#27272A" strokeDasharray="3 5" />
+                          <XAxis dataKey="recorded_at" tick={{ fill: "#71717A", fontSize: 9 }} tickFormatter={(value) => new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} />
+                          <YAxis tick={{ fill: "#71717A", fontSize: 9 }} tickFormatter={(value) => fmtNum(value, 0)} />
+                          <Tooltip contentStyle={{ background: "#09090B", border: "1px solid #27272A", fontSize: 11 }} labelFormatter={(value) => new Date(value).toLocaleString("en-IN")} formatter={(value) => [`₹${fmtNum(value, 2)}`, "Market value"]} />
+                          <Line type="monotone" dataKey="total_market_value" stroke="#FF9800" strokeWidth={2} dot={false} />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-zinc-600">
+                      {valuationHistory[selected.id]?.length === 1
+                        ? "One valuation snapshot saved. Refresh again later to build a history."
+                        : "No valuation history yet. Refresh valuation to save the first snapshot; snapshots are recorded only when all position quotes are available."}
+                    </div>
+                  )}
+                </div>
                 <div className="overflow-x-auto mt-5">
                   <table className="w-full min-w-[560px] mono text-xs">
                     <thead><tr className="border-y border-border text-[10px] uppercase text-zinc-500"><th className="p-3 text-left">Symbol</th><th className="p-3 text-right">Shares</th><th className="p-3 text-right">Avg cost</th><th className="p-3 text-right">Market price</th><th className="p-3 text-right">Market value</th><th className="p-3 text-right">P&L</th><th className="p-3 text-right">Action</th></tr></thead>
