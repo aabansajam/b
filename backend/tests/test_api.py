@@ -1,4 +1,5 @@
 import os
+import pytest
 
 # Keep this test deterministic and prevent accidental use of deployment credentials.
 os.environ.pop("MONGO_URL", None)
