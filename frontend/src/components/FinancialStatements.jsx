@@ -173,7 +173,10 @@ export default function FinancialStatements({ symbol }) {
                   <thead>
                     <tr className="border-b border-border text-[10px] uppercase text-zinc-500">
                       <th className="text-left p-3">Metric · Provider raw field</th>
-                      {records.map((record, index) => <th key={record.date || index} className="text-right p-3">{record.date || record.calendarYear || `Period ${index+1}`}<div className="text-zinc-600">{record.period || ""}</div></th>)}
+                      {records.map((record, index) => <th key={record.date || index} className="text-right p-3">{record.date || record.calendarYear || `Period ${index+1}`}
+                        <div className="text-zinc-600">{record.period || record.calendarYear || ""}</div>
+                        {record.filingDate && <div className="text-zinc-600">Filed {record.filingDate}</div>}
+                        {(record.link || record.finalLink) && <a href={record.link || record.finalLink} target="_blank" rel="noreferrer" className="text-amber underline block mt-1">Source filing</a>}</th>)}
                     </tr>
                   </thead>
                   <tbody>
