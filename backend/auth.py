@@ -31,7 +31,7 @@ def hash_password(password: str) -> str:
         p=1,
         dklen=64,
     )
-    return f"scrypt\${_b64encode(salt)}\${_b64encode(derived)}"
+    return "scrypt$" + _b64encode(salt) + "$" + _b64encode(derived)
 
 
 def verify_password(password: str, stored: str) -> bool:
