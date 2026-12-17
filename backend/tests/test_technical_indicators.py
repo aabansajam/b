@@ -55,3 +55,23 @@ def test_technical_signal_does_not_score_insufficient_history(monkeypatch):
     assert result["status"] == "insufficient_data"
     assert result["verdict"] == "INSUFFICIENT DATA"
     assert result["score"] is None
+
+
+
+def test_technical_signal_exposes_observed_20_session_high_and_low(monkeypatch):
+    rows = [
+        {
+            "date": f"2026-11-{index + 1:02d}",
+            "open": 100 + index,
+            "high": 105 + index,
+            "low": 95 + index,
+            "close": 102 + index,
+            "volume": 1000 + index,
+            "source": "test provider",
+        }
+        for index in range(60)
+    ]
+    monkeypatch.setattr(analysis, "get_history", lambda *args, **kwargs: rows)
+    result = analysis.technical_signal("TEST.NS")
+    assert result["recent_20d_low"] == 135
+    assert result["recent_20d_high"] == 154
