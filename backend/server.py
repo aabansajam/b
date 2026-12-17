@@ -325,11 +325,11 @@ class PaperPortfolioCreateRequest(BaseModel):
 
 class PaperPositionRequest(BaseModel):
     symbol: str = Field(min_length=1, max_length=30)
-    shares: float = Field(gt=0, le=1000000000)
-    average_cost: float = Field(gt=0, le=1000000000)
+    shares: float = Field(gt=0, le=1000000000, allow_inf_nan=False)
+    average_cost: float = Field(gt=0, le=1000000000, allow_inf_nan=False)
 
 
-def _require_workspace():
+async def _require_workspace():
     if db is None:
         raise HTTPException(
             503,
@@ -339,6 +339,13 @@ def _require_workspace():
         raise HTTPException(
             503,
             "Authentication is not configured. Set a strong JWT_SECRET on the server.",
+        )
+    try:
+        await db.command("ping")
+    except Exception:
+        raise HTTPException(
+            503,
+            "Workspace database is unavailable. Check the MongoDB connection configured on the server.",
         )
 
 
@@ -365,7 +372,7 @@ def _user_public(user: dict) -> dict:
 
 
 async def _current_user(authorization: Optional[str] = Header(default=None)):
-    _require_workspace()
+    await _require_workspace()
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "A bearer access token is required.")
     token = authorization[7:].strip()
@@ -381,7 +388,7 @@ async def _current_user(authorization: Optional[str] = Header(default=None)):
 
 @api_router.post("/auth/register")
 async def register_account(payload: RegisterRequest):
-    _require_workspace()
+    await _require_workspace()
     email = _normalise_email(payload.email)
     try:
         password_hash = hash_password(payload.password)
@@ -405,7 +412,7 @@ async def register_account(payload: RegisterRequest):
 
 @api_router.post("/auth/login")
 async def login_account(payload: LoginRequest):
-    _require_workspace()
+    await _require_workspace()
     email = _normalise_email(payload.email)
     user = await db.users.find_one({"email": email})
     if not user or not verify_password(payload.password, user.get("password_hash", "")):
@@ -554,6 +561,25 @@ async def upsert_paper_position(
         {"$set": {"positions": positions, "updated_at": datetime.now(timezone.utc).isoformat()}},
     )
     return {"id": portfolio_id, "positions": positions}
+
+
+@api_router.delete("/paper-portfolios/{portfolio_id}/positions/{symbol}")
+async def delete_paper_position(
+    portfolio_id: str,
+    symbol: str,
+    user: dict = Depends(_current_user),
+):
+    normalised_symbol = _normalise_symbol(symbol)
+    result = await db.paper_portfolios.update_one(
+        {"_id": portfolio_id, "user_id": str(user["_id"])},
+        {
+            "$pull": {"positions": {"symbol": normalised_symbol}},
+            "$set": {"updated_at": datetime.now(timezone.utc).isoformat()},
+        },
+    )
+    if result.matched_count == 0:
+        raise HTTPException(404, "Paper portfolio not found.")
+    return {"id": portfolio_id, "symbol": normalised_symbol, "deleted": True}
 
 
 @api_router.get("/paper-portfolios/{portfolio_id}/valuation")
