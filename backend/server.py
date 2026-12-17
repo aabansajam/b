@@ -272,6 +272,26 @@ async def company_financial_statements(
     except FMPProviderError as exc:
         raise HTTPException(exc.status_code, str(exc))
 
+@api_router.get("/companies/{symbol}/profile")
+async def company_profile(symbol: str):
+    try:
+        return await fmp_client.get_company_profile(symbol)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except FMPProviderError as exc:
+        raise HTTPException(exc.status_code, str(exc))
+
+
+@api_router.get("/companies/{symbol}/news")
+async def company_news(symbol: str, limit: int = 10):
+    try:
+        return await fmp_client.get_stock_news(symbol, limit)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except FMPProviderError as exc:
+        raise HTTPException(exc.status_code, str(exc))
+
+
 
 @api_router.get("/health")
 async def health():
