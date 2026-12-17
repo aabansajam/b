@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api, fmtNum } from "@/lib/api";
 import { Calculator, Play, AlertTriangle } from "lucide-react";
 
@@ -68,6 +69,7 @@ function NumberField({ label, value, onChange, suffix, required = true }) {
 }
 
 export default function ModelBuilder() {
+  const navigate = useNavigate();
   const [values, setValues] = useState(initialValues);
   const [years, setYears] = useState("5");
   const [result, setResult] = useState(null);
@@ -228,6 +230,37 @@ export default function ModelBuilder() {
             <div className="text-xl text-zinc-100 mt-1">Forecast statements</div>
             <p className="text-xs text-zinc-500 mt-2">
               Calculated from your inputs · INR crore · Not linked to company filings
+            </p>
+          </div>
+          <div className="px-6 pb-5">
+            <button
+              type="button"
+              onClick={() => {
+                const last = result.projections[result.projections.length - 1];
+                const taxRate = result.assumptions.tax_rate;
+                const freeCashFlows = result.projections.map((row) =>
+                  row.cash_flow_statement.cash_from_operations
+                  - row.cash_flow_statement.capital_expenditure
+                  + row.income_statement.interest_expense * (1 - taxRate)
+                );
+                const totalDebt = last.balance_sheet.short_term_debt + last.balance_sheet.long_term_debt;
+                navigate("/valuation", {
+                  state: {
+                    freeCashFlows,
+                    cashAndEquivalents: last.balance_sheet.cash,
+                    totalDebt,
+                    source: "Three-statement model output",
+                  },
+                });
+              }}
+              className="flex items-center gap-2 bg-amber text-black px-5 py-3 mono text-xs tracking-widest"
+              style={{ background: "#FF9800" }}
+              data-testid="send-model-to-dcf"
+            >
+              OPEN DCF WITH MODEL FCFF →
+            </button>
+            <p className="text-[10px] text-zinc-600 mt-2">
+              FCFF is derived from projected cash from operations minus capex plus after-tax interest. Review the imported cash and debt values, then enter WACC, terminal growth and shares outstanding on the valuation page.
             </p>
           </div>
           <div className="overflow-x-auto">
