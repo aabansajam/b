@@ -102,6 +102,11 @@ def technical_signal(symbol: str) -> dict:
     bollinger = _bollinger(closes, 20)
     volume_average_20 = _sma(volumes, 20) if len(volumes) >= 20 else None
     current_volume = volumes[-1] if volumes else None
+    recent_rows = history[-20:]
+    recent_lows = [row["low"] for row in recent_rows if row.get("low") is not None]
+    recent_highs = [row["high"] for row in recent_rows if row.get("high") is not None]
+    recent_20d_low = min(recent_lows) if len(recent_lows) == 20 else None
+    recent_20d_high = max(recent_highs) if len(recent_highs) == 20 else None
     volume_vs_average_pct = (
         ((current_volume / volume_average_20) - 1) * 100
         if current_volume is not None and volume_average_20 not in (None, 0)
@@ -120,6 +125,8 @@ def technical_signal(symbol: str) -> dict:
             "bollinger_bands": bollinger,
             "volume_average_20": volume_average_20,
             "volume_vs_average_pct": volume_vs_average_pct,
+            "recent_20d_low": recent_20d_low,
+            "recent_20d_high": recent_20d_high,
             "price": closes[-1] if closes else None,
             "reasons": [
                 "At least 50 verified daily closing prices are required.",
@@ -188,6 +195,8 @@ def technical_signal(symbol: str) -> dict:
         },
         "volume_average_20": round(volume_average_20, 2) if volume_average_20 is not None else None,
         "volume_vs_average_pct": round(volume_vs_average_pct, 2) if volume_vs_average_pct is not None else None,
+        "recent_20d_low": round(recent_20d_low, 4) if recent_20d_low is not None else None,
+        "recent_20d_high": round(recent_20d_high, 4) if recent_20d_high is not None else None,
         "price": round(price, 4),
         "reasons": reasons,
         "source": history[-1].get("source"),
