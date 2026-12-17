@@ -249,7 +249,15 @@ def get_quotes(symbols: List[str]) -> List[dict]:
     for symbol in symbols:
         ticker = symbol.upper()
         if ticker not in results:
-            results[ticker] = get_quote(symbol)
+            # A missing record in the batch response is treated as no FMP quote.
+            # Avoid retrying the same unavailable endpoint once per symbol.
+            quote = _yfinance_quote(symbol)
+            results[ticker] = quote
+            _cache_set(
+                f"q:{ticker}",
+                quote,
+                ttl=_CACHE_TTL if quote["available"] else _UNAVAILABLE_CACHE_TTL,
+            )
     return [results[symbol.upper()] for symbol in symbols]
 
 
@@ -276,6 +284,10 @@ def _fmp_history(symbol: str, period: str) -> List[dict]:
         {"symbol": symbol, "from": from_date.isoformat(), "to": to_date.isoformat()},
     )
     if isinstance(payload, dict):
+        returned_symbol = payload.get("symbol")
+        if returned_symbol and str(returned_symbol).strip().upper() != symbol.upper():
+            logger.warning("FMP history symbol mismatch for %s", symbol)
+            return []
         payload = payload.get("historical")
     if not isinstance(payload, list):
         return []
