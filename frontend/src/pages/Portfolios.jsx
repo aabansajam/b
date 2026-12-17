@@ -95,6 +95,7 @@ function Workspace() {
       ]);
       setUser(me.data.user);
       setWatchlists(watch.data.watchlists || []);
+      setWatchlistQuotes({});
       setPortfolios(paper.data.portfolios || []);
       setNotice("");
     } catch (requestError) {
@@ -291,10 +292,9 @@ function Workspace() {
   const loadValuation = async (portfolioId) => {
     setError("");
     try {
-      const [valuationResponse, historyResponse] = await Promise.all([
-        api.get(`/paper-portfolios/${portfolioId}/valuation`),
-        api.get(`/paper-portfolios/${portfolioId}/history`),
-      ]);
+      // Valuation writes a snapshot. Fetch history only after that request completes.
+      const valuationResponse = await api.get(`/paper-portfolios/${portfolioId}/valuation`);
+      const historyResponse = await api.get(`/paper-portfolios/${portfolioId}/history`);
       setValuations((current) => ({ ...current, [portfolioId]: valuationResponse.data }));
       setValuationHistory((current) => ({ ...current, [portfolioId]: historyResponse.data.history || [] }));
     } catch (requestError) {
