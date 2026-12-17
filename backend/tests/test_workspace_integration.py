@@ -56,7 +56,13 @@ class MemoryCollection:
             for field, value in update.get("$set", {}).items():
                 row[field] = deepcopy(value)
             for field, value in update.get("$pull", {}).items():
-                row[field] = [item for item in row.get(field, []) if item != value]
+                if isinstance(value, dict):
+                    row[field] = [
+                        item for item in row.get(field, [])
+                        if not all(item.get(key) == match for key, match in value.items())
+                    ]
+                else:
+                    row[field] = [item for item in row.get(field, []) if item != value]
             self.rows[key] = row
             return type("UpdateResult", (), {"matched_count": 1, "modified_count": 1})()
         return type("UpdateResult", (), {"matched_count": 0, "modified_count": 0})()
