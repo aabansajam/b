@@ -161,13 +161,14 @@ function Workspace() {
 
   const updateWatchSymbol = async (event, watchlistId, action) => {
     event.preventDefault();
-    const symbol = (watchSymbols[watchlistId] || "").trim().toUpperCase();
+    const inputKey = action === "remove" ? `remove-${watchlistId}` : watchlistId;
+    const symbol = (watchSymbols[inputKey] || "").trim().toUpperCase();
     if (!symbol) return;
     setBusy(true);
     setError("");
     try {
       await api.put(`/watchlists/${watchlistId}/symbols`, { symbol, action });
-      setWatchSymbols((current) => ({ ...current, [watchlistId]: "" }));
+      setWatchSymbols((current) => ({ ...current, [inputKey]: "" }));
       await loadWorkspace();
       setNotice(action === "add" ? `${symbol} added.` : `${symbol} removed.`);
     } catch (requestError) {
