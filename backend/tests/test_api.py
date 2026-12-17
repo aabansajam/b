@@ -194,3 +194,21 @@ def test_market_overview_computes_breadth_only_from_available_provider_quotes(mo
     assert body["breadth"] == 0.5
     assert body["unavailable_quotes"] == body["universe_size"] - 3
     assert body["delay_status"] == "unknown"
+
+
+
+def test_user_workspace_routes_report_unconfigured_database():
+    assert client.get("/api/watchlists").status_code == 503
+    assert client.get("/api/paper-portfolios").status_code == 503
+    assert client.post("/api/auth/register", json={
+        "email": "student@example.com",
+        "password": "a-long-safe-password-123",
+    }).status_code == 503
+
+
+def test_workspace_position_schema_rejects_non_positive_shares():
+    from server import PaperPositionRequest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        PaperPositionRequest(symbol="TCS.NS", shares=0, average_cost=100)
