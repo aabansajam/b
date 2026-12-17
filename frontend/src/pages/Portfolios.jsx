@@ -42,6 +42,8 @@ function Workspace() {
   const { id: routePortfolioId } = useParams();
   const [token, setToken] = useState("");
   const [user, setUser] = useState(null);
+  const [workspaceStatus, setWorkspaceStatus] = useState("checking");
+  const [workspaceHealth, setWorkspaceHealth] = useState(null);
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -102,6 +104,20 @@ function Workspace() {
       setBusy(false);
     }
   }, [signOut]);
+
+  useEffect(() => {
+    let active = true;
+    api.get("/health")
+      .then((response) => {
+        if (!active) return;
+        setWorkspaceHealth(response.data);
+        setWorkspaceStatus(response.data.workspace_auth_configured ? "ready" : "not_configured");
+      })
+      .catch(() => {
+        if (active) setWorkspaceStatus("unavailable");
+      });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const stored = sessionStorage.getItem(TOKEN_KEY);
@@ -239,6 +255,21 @@ function Workspace() {
     }
   };
 
+  const deletePaperPosition = async (portfolioId, symbol) => {
+    setBusy(true);
+    setError("");
+    try {
+      await api.delete(`/paper-portfolios/${portfolioId}/positions/${encodeURIComponent(symbol)}`);
+      await loadValuation(portfolioId);
+      await loadWorkspace();
+      setNotice(`${symbol} removed from the paper portfolio.`);
+    } catch (requestError) {
+      setError(requestError?.response?.data?.detail || "Could not remove paper position.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const loadValuation = async (portfolioId) => {
     setError("");
     try {
@@ -261,6 +292,23 @@ function Workspace() {
           </p>
         </div>
         <div className="p-6">
+          {workspaceStatus === "checking" && (
+            <div className="max-w-md border border-border p-4 mono text-xs text-zinc-500">CHECKING DATABASE AND AUTHENTICATION CONFIGURATION…</div>
+          )}
+          {workspaceStatus === "unavailable" && (
+            <div className="max-w-md border border-border p-4">
+              <div className="mono text-xs text-amber">BACKEND UNAVAILABLE</div>
+              <p className="text-sm text-zinc-400 mt-2">The workspace health endpoint could not be reached. Check the backend service and try again.</p>
+            </div>
+          )}
+          {workspaceStatus === "not_configured" && (
+            <div className="max-w-md border border-border p-4" data-testid="workspace-not-configured">
+              <div className="mono text-xs text-amber">WORKSPACE SETUP REQUIRED</div>
+              <p className="text-sm text-zinc-300 mt-2">Account registration and saved portfolios are disabled until the server has a reachable MongoDB database and a JWT signing secret of at least 32 bytes.</p>
+              <div className="mono text-[10px] text-zinc-600 mt-3">DATABASE: {workspaceHealth?.database || "unknown"} · AUTH: NOT CONFIGURED</div>
+            </div>
+          )}
+          {workspaceStatus === "ready" && (
           <form onSubmit={authenticate} className="max-w-md border border-border p-5">
             <div className="mono text-[10px] uppercase tracking-widest text-amber">{mode === "register" ? "CREATE ACCOUNT" : "SIGN IN"}</div>
             <div className="mt-5 space-y-4">
@@ -285,6 +333,7 @@ function Workspace() {
               Workspace access requires server-side MongoDB and JWT configuration. Passwords are stored as scrypt hashes; the access token is kept in this browser tab's session storage.
             </p>
           </form>
+          )}
           {error && <div className="mt-4 max-w-md border border-red-900/70 bg-red-950/20 p-3 text-sm text-red-300" role="alert">{error}</div>}
           {notice && <div className="mt-4 max-w-md text-sm text-zinc-400">{notice}</div>}
         </div>
@@ -396,7 +445,7 @@ function Workspace() {
 
                 <div className="overflow-x-auto mt-5">
                   <table className="w-full min-w-[560px] mono text-xs">
-                    <thead><tr className="border-y border-border text-[10px] uppercase text-zinc-500"><th className="p-3 text-left">Symbol</th><th className="p-3 text-right">Shares</th><th className="p-3 text-right">Avg cost</th><th className="p-3 text-right">Market price</th><th className="p-3 text-right">Market value</th><th className="p-3 text-right">P&L</th></tr></thead>
+                    <thead><tr className="border-y border-border text-[10px] uppercase text-zinc-500"><th className="p-3 text-left">Symbol</th><th className="p-3 text-right">Shares</th><th className="p-3 text-right">Avg cost</th><th className="p-3 text-right">Market price</th><th className="p-3 text-right">Market value</th><th className="p-3 text-right">P&L</th><th className="p-3 text-right">Action</th></tr></thead>
                     <tbody>
                       {(selectedValuation?.positions || selected.positions || []).map((position) => (
                         <tr key={position.symbol} className="border-b border-border">
@@ -406,9 +455,10 @@ function Workspace() {
                           <td className="p-3 text-right">{position.market_price === null || position.market_price === undefined ? "—" : `₹${fmtNum(position.market_price, 2)}`}</td>
                           <td className="p-3 text-right">{position.market_value === null || position.market_value === undefined ? "—" : `₹${fmtNum(position.market_value, 2)}`}</td>
                           <td className={`p-3 text-right ${position.unrealised_pnl === null || position.unrealised_pnl === undefined ? "text-zinc-500" : position.unrealised_pnl >= 0 ? "text-pos" : "text-neg"}`}>{position.unrealised_pnl === null || position.unrealised_pnl === undefined ? "—" : `₹${fmtNum(position.unrealised_pnl, 2)}`}</td>
+                          <td className="p-3 text-right"><button type="button" onClick={() => deletePaperPosition(selected.id, position.symbol)} disabled={busy} className="text-zinc-600 hover:text-red-300" aria-label={`Remove ${position.symbol}`}><Trash2 className="w-3.5 h-3.5 inline" /></button></td>
                         </tr>
                       ))}
-                      {!selected.positions?.length && !selectedValuation?.positions?.length && <tr><td colSpan="6" className="p-4 text-zinc-600">No positions added yet.</td></tr>}
+                      {!selected.positions?.length && !selectedValuation?.positions?.length && <tr><td colSpan="7" className="p-4 text-zinc-600">No positions added yet.</td></tr>}
                     </tbody>
                   </table>
                 </div>
