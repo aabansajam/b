@@ -34,17 +34,18 @@ The latest fully completed CI job at the time of this note passed the backend te
 | Three-statement model | Initial simplified engine | Needs company-specific statement mapping and advanced schedules |
 | DCF | Input-driven calculation complete | Needs linked source-verified financials and WACC inputs |
 | Comparable valuation | Input-driven calculation complete | Needs peer universe selection and verified metrics/multiples |
-| Authentication | Not implemented | Must be done before public multi-user deployment |
-| Watchlists / paper portfolios | Not implemented | Needs auth and persistence |
+| Authentication | Implemented at API level with salted scrypt passwords and HS256 bearer tokens | Needs configured DB/secret, rate limits, verified email/recovery and production cookie strategy |
+| Watchlists / paper portfolios | MongoDB CRUD and quote-based paper valuation implemented; frontend workspace added | Requires configured/reachable MongoDB and JWT secret for runtime use |
 | Mutual funds | Disabled | Needs verified NAV / performance source |
-| Database | Optional MongoDB connection only | Needs configured instance, schema, migrations and repositories |
-| Replit app | Not found through connected Replit app search | Cannot claim a preview or deployment URL |
+| Database | MongoDB collections used for accounts, watchlists and paper portfolios | Needs configured instance, indexes, backup/retention policy and production connectivity test |
+| Replit app | Not found through connected Replit app search | No accessible app ID; cannot update or publish a verified Replit app |
 | Deployment | Not performed | Needs target app/runtime, secrets, database and CORS origin |
 
 ## Credentials needed
 
 - `FMP_API_KEY`: for profile, news and financial statements; configure server-side.
-- `MONGO_URL` and `DB_NAME`: for future persistence once repositories and auth are implemented.
+- `MONGO_URL` and `DB_NAME`: required for registration, watchlists and paper portfolios.
+- `JWT_SECRET`: random server-side signing secret of at least 32 bytes for login sessions.
 - AI provider key: only after a provider is selected and the source-citation pipeline is ready.
 - Licensed market-data credentials: only if official exchange or real-time/redistribution data is needed.
 
