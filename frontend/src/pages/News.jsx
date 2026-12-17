@@ -26,7 +26,7 @@ export default function News() {
   return (
     <div className="grid-bg min-h-[80vh]" data-testid="news-page">
       <div className="section-header">
-        <span>// LIVE NEWSWIRE</span>
+        <span>// MARKET NEWSWIRE · RSS SOURCES</span>
         <div className="flex gap-1">
           {tabs.map((t) => (
             <button
@@ -46,7 +46,7 @@ export default function News() {
           <a key={idx} href={n.link} target="_blank" rel="noreferrer" className="block px-6 py-4 cmd-row" data-testid={`news-row-${idx}`}>
             <div className="flex items-start gap-6">
               <div className="mono text-[10px] text-zinc-600 min-w-[100px] pt-1">
-                {new Date(n.published).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}
+                {n.published ? new Date(n.published).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" }) : "DATE UNKNOWN"}
               </div>
               <div className="flex-1">
                 <div className="text-base text-zinc-100 leading-snug">{n.title}</div>

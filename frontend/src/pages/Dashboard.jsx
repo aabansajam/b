@@ -7,17 +7,20 @@ export default function Dashboard() {
   const [indices, setIndices] = useState([]);
   const [sectors, setSectors] = useState([]);
   const [news, setNews] = useState([]);
+  const [overview, setOverview] = useState(null);
 
   const load = async () => {
     try {
-      const [i, s, n] = await Promise.all([
+      const [i, s, n, m] = await Promise.all([
         api.get("/indices"),
         api.get("/sectors"),
         api.get("/news?limit=15&region=india"),
+        api.get("/market/overview"),
       ]);
       setIndices(i.data.indices || []);
       setSectors(s.data.sectors || []);
       setNews(n.data.items || []);
+      setOverview(m.data);
     } catch (e) {}
   };
 
@@ -39,13 +42,66 @@ export default function Dashboard() {
           {indices.map((ix) => (
             <div key={ix.symbol} className="border-r border-border last:border-r-0 p-4" data-testid={`index-${ix.symbol}`}>
               <div className="mono text-[10px] uppercase tracking-widest text-zinc-500">{ix.name}</div>
-              <div className="mono text-2xl mt-2 text-zinc-100 tracking-tight">{fmtNum(ix.price)}</div>
-              <div className={`mono text-xs mt-1 ${colorClass(ix.change_pct)} flex items-center gap-1`}>
-                {ix.change_pct >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                {fmtNum(ix.change)} ({fmtPct(ix.change_pct)})
+              <div className="mono text-2xl mt-2 text-zinc-100 tracking-tight">{ix.available ? fmtNum(ix.price) : "DATA N/A"}</div>
+              <div className={`mono text-xs mt-1 ${ix.change_pct === null ? "text-zinc-500" : colorClass(ix.change_pct)} flex items-center gap-1`}>
+                {ix.change_pct === null || ix.change_pct === undefined
+                  ? "QUOTE UNAVAILABLE"
+                  : <>{ix.change_pct >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}{fmtNum(ix.change)} ({fmtPct(ix.change_pct)})</>}
               </div>
+              <div className="mono text-[9px] text-zinc-600 mt-1">{ix.source || "SOURCE UNAVAILABLE"} · delay {ix.delay_status || "unknown"}</div>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="border-b border-border" data-testid="market-breadth-section">
+        <div className="section-header">
+          <span>// MARKET BREADTH · TRACKED UNIVERSE</span>
+          <span className="mono text-[10px] text-zinc-600">
+            {overview?.latest_retrieved_at ? `RETRIEVED ${new Date(overview.latest_retrieved_at).toLocaleTimeString("en-IN")}` : "RETRIEVAL TIME UNKNOWN"}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-5">
+          {[
+            ["Advancers", overview?.advancers, "text-pos"],
+            ["Decliners", overview?.decliners, "text-neg"],
+            ["Unchanged", overview?.unchanged, "text-zinc-300"],
+            ["Available quotes", overview?.available_quotes, "text-zinc-100"],
+            ["Unavailable", overview?.unavailable_quotes, "text-zinc-500"],
+          ].map(([label, value, color]) => (
+            <div key={label} className="p-4 border-r border-border">
+              <div className="mono text-[10px] uppercase tracking-widest text-zinc-500">{label}</div>
+              <div className={`mono text-2xl mt-2 ${color}`}>{value === null || value === undefined ? "—" : value}</div>
+            </div>
+          ))}
+        </div>
+        <div className="p-4 border-t border-border flex justify-between gap-4 flex-wrap">
+          <div className="mono text-[10px] text-zinc-500">
+            {overview?.status === "available"
+              ? `PROVIDER: ${(overview.sources || []).join(", ") || "UNKNOWN"} · DELAY STATUS: ${overview.delay_status || "unknown"}`
+              : "MARKET BREADTH UNAVAILABLE · NO VERIFIED QUOTES RETURNED"}
+          </div>
+          <div className="mono text-[10px] text-zinc-500">TRACKED UNIVERSE ONLY · NOT THE FULL EXCHANGE</div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 border-t border-border">
+          <div className="border-r border-border">
+            <div className="section-header"><span>// TOP GAINERS</span></div>
+            {(overview?.top_gainers || []).length ? overview.top_gainers.map((stock) => (
+              <Link key={stock.symbol} to={`/stocks/${stock.symbol}`} className="px-4 py-2 border-b border-border flex justify-between gap-4 cmd-row">
+                <span className="text-sm text-zinc-200">{stock.name}</span>
+                <span className="mono text-xs text-pos">+{fmtPct(stock.change_pct)}</span>
+              </Link>
+            )) : <div className="p-4 mono text-xs text-zinc-600">No verified movers available.</div>}
+          </div>
+          <div>
+            <div className="section-header"><span>// TOP LOSERS</span></div>
+            {(overview?.top_losers || []).length ? overview.top_losers.map((stock) => (
+              <Link key={stock.symbol} to={`/stocks/${stock.symbol}`} className="px-4 py-2 border-b border-border flex justify-between gap-4 cmd-row">
+                <span className="text-sm text-zinc-200">{stock.name}</span>
+                <span className="mono text-xs text-neg">{fmtPct(stock.change_pct)}</span>
+              </Link>
+            )) : <div className="p-4 mono text-xs text-zinc-600">No verified movers available.</div>}
+          </div>
         </div>
       </section>
 
@@ -91,7 +147,7 @@ export default function Dashboard() {
         {/* News feed */}
         <section className="border-b border-border" data-testid="news-feed-section">
           <div className="section-header">
-            <span className="flex items-center gap-2"><Newspaper className="w-3 h-3" /> // LIVE NEWS · INDIA</span>
+            <span className="flex items-center gap-2"><Newspaper className="w-3 h-3" /> // MARKET NEWS · INDIA</span>
             <Link to="/news" className="text-amber hover:underline">ALL →</Link>
           </div>
           <div className="max-h-[600px] overflow-auto">
@@ -106,7 +162,7 @@ export default function Dashboard() {
               >
                 <div className="flex items-start gap-3">
                   <div className="mono text-[10px] text-zinc-600 min-w-[60px] pt-0.5">
-                    {new Date(n.published).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                    {n.published ? new Date(n.published).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "DATE UNKNOWN"}
                   </div>
                   <div className="flex-1">
                     <div className="text-sm text-zinc-100 leading-snug">{n.title}</div>
@@ -127,9 +183,9 @@ export default function Dashboard() {
         <div className="section-header"><span>// AI INSIGHT</span></div>
         <div className="p-8 flex items-center justify-between gap-6">
           <div>
-            <div className="mono text-[10px] text-amber tracking-widest">CLAUDE SONNET 4.6 · ALLOCATION ENGINE</div>
-            <div className="text-2xl mt-2 text-zinc-100">Tell me how much to invest. I'll size your positions.</div>
-            <div className="text-sm text-zinc-400 mt-2">Risk-adjusted allocation across large/mid/small-cap with live NIFTY context.</div>
+            <div className="mono text-[10px] text-amber tracking-widest">AI RESEARCH · NOT CONFIGURED</div>
+            <div className="text-2xl mt-2 text-zinc-100">Evidence-backed company research is being built.</div>
+            <div className="text-sm text-zinc-400 mt-2">Research reports will be enabled after verified financial statements, official filings and source citations are connected.</div>
           </div>
           <Link
             to="/recommend"
@@ -137,7 +193,7 @@ export default function Dashboard() {
             style={{ background: "#FF9800" }}
             data-testid="ai-teaser-cta"
           >
-            BUILD MY PORTFOLIO →
+            RESEARCH MODULE STATUS →
           </Link>
         </div>
       </section>
