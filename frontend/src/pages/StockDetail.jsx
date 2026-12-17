@@ -14,16 +14,21 @@ const trendColor = (value) => {
 
 function CandlestickChart({ rows }) {
   const width = 900;
-  const height = 320;
-  const pad = { top: 18, right: 58, bottom: 32, left: 14 };
+  const height = 350;
+  const pad = { top: 18, right: 62, bottom: 30, left: 14 };
   const plotWidth = width - pad.left - pad.right;
-  const plotHeight = height - pad.top - pad.bottom;
+  const totalPlotHeight = height - pad.top - pad.bottom;
+  const pricePlotHeight = totalPlotHeight - 62;
+  const volumeHeight = 42;
+  const volumeTop = pad.top + pricePlotHeight + 12;
+  const volumeBottom = volumeTop + volumeHeight;
   const highs = rows.map((row) => row.high);
   const lows = rows.map((row) => row.low);
   const maxPrice = Math.max(...highs);
   const minPrice = Math.min(...lows);
-  const range = maxPrice - minPrice || 1;
-  const y = (price) => pad.top + ((maxPrice - price) / range) * plotHeight;
+  const priceRange = maxPrice - minPrice || 1;
+  const y = (price) => pad.top + ((maxPrice - price) / priceRange) * pricePlotHeight;
+  const maxVolume = Math.max(1, ...rows.map((row) => Number(row.volume) || 0));
   const candleWidth = Math.max(2, Math.min(10, (plotWidth / rows.length) * 0.56));
   const labelEvery = Math.max(1, Math.floor(rows.length / 6));
 
@@ -31,13 +36,13 @@ function CandlestickChart({ rows }) {
     <svg
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label="Historical OHLC candlestick chart"
+      aria-label="Historical OHLC candlestick chart with volume"
       className="w-full h-full"
       data-testid="candlestick-chart"
     >
       {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
-        const yy = pad.top + fraction * plotHeight;
-        const value = maxPrice - fraction * range;
+        const yy = pad.top + fraction * pricePlotHeight;
+        const value = maxPrice - fraction * priceRange;
         return (
           <g key={fraction}>
             <line x1={pad.left} x2={width - pad.right} y1={yy} y2={yy} stroke="#27272A" strokeDasharray="3 5" />
@@ -45,12 +50,16 @@ function CandlestickChart({ rows }) {
           </g>
         );
       })}
+      <text x={pad.left} y={volumeTop - 2} fill="#71717A" fontSize="9" letterSpacing="1.5">VOLUME</text>
+      <line x1={pad.left} x2={width - pad.right} y1={volumeTop} y2={volumeTop} stroke="#27272A" />
       {rows.map((row, index) => {
         const x = pad.left + ((index + 0.5) / rows.length) * plotWidth;
         const up = row.close >= row.open;
         const color = up ? "#4ADE80" : "#F87171";
         const bodyTop = Math.min(y(row.open), y(row.close));
         const bodyHeight = Math.max(1.5, Math.abs(y(row.open) - y(row.close)));
+        const volume = Number(row.volume) || 0;
+        const volumeBarHeight = (volume / maxVolume) * volumeHeight;
         return (
           <g key={`${row.date}-${index}`}>
             <line x1={x} x2={x} y1={y(row.high)} y2={y(row.low)} stroke={color} strokeWidth="1.2" />
@@ -63,6 +72,16 @@ function CandlestickChart({ rows }) {
               stroke={color}
               strokeWidth="1"
             />
+            {volume > 0 && (
+              <rect
+                x={x - candleWidth / 2}
+                y={volumeBottom - volumeBarHeight}
+                width={candleWidth}
+                height={volumeBarHeight}
+                fill={color}
+                opacity="0.45"
+              />
+            )}
             {index % labelEvery === 0 && (
               <text x={x} y={height - 10} textAnchor="middle" fill="#71717A" fontSize="9">{row.date}</text>
             )}
@@ -72,7 +91,6 @@ function CandlestickChart({ rows }) {
     </svg>
   );
 }
-
 function Indicator({ label, value, suffix = "" }) {
   return (
     <div className="min-w-0">
@@ -128,6 +146,7 @@ export default function StockDetail() {
       high: Number(row.high),
       low: Number(row.low),
       close: Number(row.close),
+      volume: row.volume === null || row.volume === undefined ? null : Number(row.volume),
     })), [data]);
 
   if (loading) {
@@ -225,9 +244,12 @@ export default function StockDetail() {
                 <Indicator label="Bollinger upper" value={fmtNum(technical.bollinger_bands?.upper)} />
                 <Indicator label="Bollinger middle" value={fmtNum(technical.bollinger_bands?.middle)} />
                 <Indicator label="Bollinger lower" value={fmtNum(technical.bollinger_bands?.lower)} />
+                <Indicator label="20-session observed low" value={fmtNum(technical.recent_20d_low)} />
+                <Indicator label="20-session observed high" value={fmtNum(technical.recent_20d_high)} />
                 <Indicator label="Volume vs 20D avg" value={technical.volume_vs_average_pct === null || technical.volume_vs_average_pct === undefined ? "—" : fmtNum(technical.volume_vs_average_pct)} suffix={technical.volume_vs_average_pct === null || technical.volume_vs_average_pct === undefined ? "" : "%"} />
               </div>
 
+              <p className="text-[10px] text-zinc-600 mt-4">20-session low/high are observed historical extremes, not forecasts or guaranteed support/resistance levels.</p>
               <div className="mt-6">
                 <div className="mono text-[10px] uppercase tracking-widest text-amber">Indicator notes</div>
                 <ul className="mt-2 space-y-1.5 text-xs text-zinc-300">
