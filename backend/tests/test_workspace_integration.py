@@ -74,6 +74,7 @@ class MemoryDatabase:
         self.users = MemoryCollection(unique_fields=["email"])
         self.watchlists = MemoryCollection()
         self.paper_portfolios = MemoryCollection()
+        self.paper_portfolio_snapshots = MemoryCollection()
 
     async def command(self, command):
         assert command == "ping"
@@ -214,6 +215,14 @@ def test_paper_portfolio_position_and_valuation(workspace_client):
     assert body["unrealised_pnl"] == 200
     assert body["positions"][0]["quote_delay_status"] == "unknown"
 
+    history = workspace_client.get(
+        f"/api/paper-portfolios/{portfolio_id}/history",
+        headers=headers,
+    )
+    assert history.status_code == 200
+    assert len(history.json()["history"]) == 1
+    assert history.json()["history"][0]["total_market_value"] == 1200
+
 
 def test_paper_portfolio_cannot_be_read_or_deleted_by_another_user(workspace_client):
     owner = register(workspace_client, "owner@example.com")
@@ -230,3 +239,55 @@ def test_paper_portfolio_cannot_be_read_or_deleted_by_another_user(workspace_cli
         headers=auth_header(outsider["access_token"]),
     )
     assert response.status_code == 404
+
+
+
+def test_watchlist_quote_refresh_returns_real_provider_results(workspace_client):
+    user = register(workspace_client, "quotes@example.com")
+    headers = auth_header(user["access_token"])
+    created = workspace_client.post(
+        "/api/watchlists",
+        json={"name": "Quote list"},
+        headers=headers,
+    )
+    watchlist_id = created.json()["id"]
+    workspace_client.put(
+        f"/api/watchlists/{watchlist_id}/symbols",
+        json={"symbol": "TCS.NS", "action": "add"},
+        headers=headers,
+    )
+
+    response = workspace_client.get(
+        f"/api/watchlists/{watchlist_id}/quotes",
+        headers=headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["quotes"][0]["symbol"] == "TCS.NS"
+    assert response.json()["quotes"][0]["price"] == 120.0
+    assert response.json()["delay_status"] == "unknown"
+
+
+def test_paper_position_can_be_removed_by_owner(workspace_client):
+    user = register(workspace_client, "remove@example.com")
+    headers = auth_header(user["access_token"])
+    created = workspace_client.post(
+        "/api/paper-portfolios",
+        json={"name": "Delete test"},
+        headers=headers,
+    )
+    portfolio_id = created.json()["id"]
+    workspace_client.put(
+        f"/api/paper-portfolios/{portfolio_id}/positions",
+        json={"symbol": "TCS.NS", "shares": 2, "average_cost": 100},
+        headers=headers,
+    )
+    removed = workspace_client.delete(
+        f"/api/paper-portfolios/{portfolio_id}/positions/TCS.NS",
+        headers=headers,
+    )
+    assert removed.status_code == 200
+    portfolio = workspace_client.get(
+        "/api/paper-portfolios",
+        headers=headers,
+    )
+    assert portfolio.json()["portfolios"][0]["positions"] == []
