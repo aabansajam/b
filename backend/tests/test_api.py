@@ -163,3 +163,34 @@ def test_comparable_valuation_endpoint_returns_peer_median_calculation():
     assert body["status"] == "calculated_from_user_inputs"
     assert body["results"]["pe"]["peer_median_multiple"] == 12
     assert body["results"]["pe"]["implied_value_per_share_inr"] == 240
+
+
+
+def test_market_overview_computes_breadth_only_from_available_provider_quotes(monkeypatch):
+    import server
+
+    def fake_quotes(symbols):
+        values = []
+        for index, symbol in enumerate(symbols):
+            change = 2.0 if index == 0 else (-1.0 if index == 1 else 0.0)
+            values.append({
+                "symbol": symbol,
+                "available": index < 3,
+                "price": 100.0 if index < 3 else None,
+                "change_pct": change if index < 3 else None,
+                "retrieved_at": "2026-12-17T07:00:00+00:00",
+                "source": "test provider" if index < 3 else None,
+            })
+        return values
+
+    monkeypatch.setattr(server, "get_quotes", fake_quotes)
+    response = client.get("/api/market/overview")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["available_quotes"] == 3
+    assert body["advancers"] == 1
+    assert body["decliners"] == 1
+    assert body["unchanged"] == 1
+    assert body["breadth"] == 0.5
+    assert body["unavailable_quotes"] == body["universe_size"] - 3
+    assert body["delay_status"] == "unknown"
