@@ -49,6 +49,50 @@ async def ticker():
     syms = [s[0] for s in STOCKS[:24]]
     return {"items": get_quotes(syms)}
 
+@api_router.get("/market/overview")
+async def market_overview():
+    quote_rows = get_quotes([stock[0] for stock in STOCKS])
+    quote_map = {quote["symbol"]: quote for quote in quote_rows}
+    available = [
+        {**quote_map.get(stock[0], {}), "name": stock[1], "sector_id": stock[2]}
+        for stock in STOCKS
+        if quote_map.get(stock[0], {}).get("available")
+        and quote_map.get(stock[0], {}).get("change_pct") is not None
+    ]
+    advancers = sum(1 for quote in available if quote["change_pct"] > 0)
+    decliners = sum(1 for quote in available if quote["change_pct"] < 0)
+    unchanged = sum(1 for quote in available if quote["change_pct"] == 0)
+    retrieved = [quote.get("retrieved_at") for quote in quote_rows if quote.get("retrieved_at")]
+    sources = sorted({quote.get("source") for quote in available if quote.get("source")})
+    sector_rows = []
+    for sector in SECTORS:
+        members = [quote for quote in available if quote["sector_id"] == sector["id"]]
+        changes = [quote["change_pct"] for quote in members]
+        sector_rows.append({
+            "id": sector["id"],
+            "name": sector["name"],
+            "average_change_pct": round(sum(changes) / len(changes), 2) if changes else None,
+            "available_stocks": len(members),
+            "universe_stocks": sum(1 for stock in STOCKS if stock[2] == sector["id"]),
+        })
+    return {
+        "status": "available" if available else "unavailable",
+        "universe_size": len(STOCKS),
+        "available_quotes": len(available),
+        "unavailable_quotes": len(STOCKS) - len(available),
+        "advancers": advancers,
+        "decliners": decliners,
+        "unchanged": unchanged,
+        "breadth": round(advancers / (advancers + decliners), 4) if advancers + decliners else None,
+        "top_gainers": sorted(available, key=lambda quote: quote["change_pct"], reverse=True)[:5],
+        "top_losers": sorted(available, key=lambda quote: quote["change_pct"])[:5],
+        "sectors": sector_rows,
+        "sources": sources,
+        "latest_retrieved_at": max(retrieved) if retrieved else None,
+        "market_timestamp": None,
+        "delay_status": "unknown",
+    }
+
 
 # ---------- SECTORS ----------
 @api_router.get("/sectors")
