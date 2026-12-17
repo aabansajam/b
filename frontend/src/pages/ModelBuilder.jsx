@@ -238,11 +238,13 @@ export default function ModelBuilder() {
               onClick={() => {
                 const last = result.projections[result.projections.length - 1];
                 const taxRate = result.assumptions.tax_rate;
-                const freeCashFlows = result.projections.map((row) =>
-                  row.cash_flow_statement.cash_from_operations
-                  - row.cash_flow_statement.capital_expenditure
-                  + row.income_statement.interest_expense * (1 - taxRate)
-                );
+                const freeCashFlows = result.projections.map((row) => {
+                  // The simplified model gives no tax shield in a loss-making forecast year.
+                  const marginalTaxRate = row.income_statement.profit_before_tax > 0 ? taxRate : 0;
+                  return row.cash_flow_statement.cash_from_operations
+                    - row.cash_flow_statement.capital_expenditure
+                    + row.income_statement.interest_expense * (1 - marginalTaxRate);
+                });
                 const totalDebt = last.balance_sheet.short_term_debt + last.balance_sheet.long_term_debt;
                 navigate("/valuation", {
                   state: {
