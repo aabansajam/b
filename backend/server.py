@@ -30,7 +30,7 @@ api_router = APIRouter(prefix="/api")
 
 @api_router.get("/")
 async def root():
-    return {"app": "Terminal99", "status": "operational", "database": "configured" if db is not None else "not_configured", "market_data_delay_status": "unknown"}
+    return {"app": "Terminal99", "status": "ok" if db is not None else "degraded", "database": "configured" if db is not None else "not_configured", "market_data_delay_status": "unknown"}
 
 
 # ---------- INDICES ----------
@@ -310,17 +310,6 @@ async def health():
     }
 
 
-@api_router.post("/models/three-statement")
-async def three_statement_model(payload: dict):
-    try:
-        historical = payload.get("historical")
-        assumptions = payload.get("assumptions")
-        years = payload.get("years", 5)
-        return build_three_statement_model(historical, assumptions, years=years)
-    except (ValueError, ArithmeticError) as exc:
-        raise HTTPException(422, str(exc))
-
-
 @api_router.post("/valuation/comparable")
 async def comparable_valuation(payload: dict):
     try:
@@ -344,12 +333,21 @@ async def dcf_valuation(payload: dict):
 
 app.include_router(api_router)
 
+cors_origins = [
+    origin.strip()
+    for origin in os.environ.get(
+        "CORS_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000",
+    ).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=cors_origins,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 logging.basicConfig(level=logging.INFO,
