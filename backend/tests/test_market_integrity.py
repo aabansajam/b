@@ -106,3 +106,34 @@ def test_fmp_history_parses_historical_records(monkeypatch):
 def test_fmp_quote_rejects_mismatched_symbol():
     result = market._fmp_quote("TEST.NS", {"symbol": "OTHER.NS", "price": 100})
     assert result is None
+
+
+
+def test_fmp_batch_missing_symbol_falls_back_to_real_yfinance_quote(monkeypatch):
+    monkeypatch.setenv("FMP_API_KEY", "test-key")
+    monkeypatch.setattr(market, "_fmp_get", lambda endpoint, params: [])
+    class FakeTicker:
+        fast_info = {"last_price": 50, "previous_close": 49}
+    monkeypatch.setattr(market.yf, "Ticker", lambda symbol: FakeTicker())
+    result = market.get_quotes(["TEST.NS"])[0]
+    assert result["available"] is True
+    assert result["price"] == 50
+    assert result["source"].startswith("Yahoo Finance")
+
+
+def test_fmp_historical_response_rejects_symbol_mismatch(monkeypatch):
+    monkeypatch.setenv("FMP_API_KEY", "test-key")
+    monkeypatch.setattr(
+        market,
+        "_fmp_get",
+        lambda endpoint, params: {
+            "symbol": "OTHER.NS",
+            "historical": [{"date": "2026-12-16", "open": 1, "high": 1, "low": 1, "close": 1, "volume": 1}],
+        },
+    )
+    class FakeTicker:
+        def history(self, **kwargs):
+            return None
+    monkeypatch.setattr(market.yf, "Ticker", lambda symbol: FakeTicker())
+    result = market.get_history("TEST.NS", "1mo", "1d")
+    assert result == []
